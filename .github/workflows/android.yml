@@ -58,7 +58,10 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "dist/Silicon-${GITHUB_REF_NAME}.apk"
           ls -lh dist
 
+      # Artifact storage is capped per account; publishing to Releases is the
+      # dependable way to ship the APKs, so artifacts are best-effort only.
       - name: Upload APKs
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: silicon-apks
@@ -68,12 +71,28 @@ jobs:
 
       - name: Upload test report
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: test-report
           path: app/build/reports/tests/testDebugUnitTest
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Publish rolling development release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ci-main
+          name: Development build (main)
+          prerelease: true
+          body: |
+            Rolling build from `main` at commit ${{ github.sha }}.
+
+            - `Silicon-main.apk` — release build, signed, installs as `dev.artin.silicon`.
+            - `Silicon-main-debug.apk` — debug build, installs alongside as `dev.artin.silicon.debug`.
+          files: dist/*.apk
+          fail_on_unmatched_files: true
 
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
