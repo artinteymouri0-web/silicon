@@ -25,9 +25,11 @@ Silicon does the opposite: it reads the kernel and Android system APIs directly,
 shows the real numbers, and tells you honestly when a value is unavailable.
 
 - **First-launch guided tour** — a self-advancing, four-part introduction to Live,
-  Processes, Hardware and privacy, with animated hero illustrations, orbiting icon
-  badges, per-section accent colors and a smooth hand-off into the dashboard. Replay
-  it anytime from the Hardware tab.
+  Processes, Hardware and privacy. Each chapter has its own living hero illustration
+  (heartbeat trace, task packets, circuit pulses, containment arcs), a slowly tilting
+  glass tile, orbiting icon badges with trails, drifting aurora glows, liquid progress
+  segments, a breathing call-to-action and layered parallax text, then a smooth
+  hand-off into the dashboard. Replay it anytime from the Hardware tab.
 - **Live telemetry, once per second** — CPU load with a 60-second history, per-core
   usage and clock, memory breakdown (used / cached / free), battery and temperatures.
   Network throughput is measured four times a second so the download/upload readouts
