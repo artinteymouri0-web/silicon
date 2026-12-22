@@ -73,6 +73,9 @@ internal class CpuReader {
             val curMhz = khzToMhz(curKhz)
             val maxMhz = khzToMhz(if (maxFreqKhz[i] > 0) maxFreqKhz[i] else curKhz)
             val minMhz = khzToMhz(minFreqKhz[i])
+            val governor = runCatching {
+                File("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_governor").readText().trim()
+            }.getOrNull()?.takeIf { it.isNotBlank() }
 
             cores += CoreReading(
                 index = i,
@@ -82,6 +85,7 @@ internal class CpuReader {
                 maxFreqMhz = maxMhz,
                 online = online,
                 tier = tierByCore[i],
+                governor = governor,
             )
         }
 

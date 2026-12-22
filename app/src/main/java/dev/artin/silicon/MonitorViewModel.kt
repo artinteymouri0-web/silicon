@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import dev.artin.silicon.core.AccessMode
 import dev.artin.silicon.core.Fmt
 import dev.artin.silicon.core.Shell
+import dev.artin.silicon.data.BatteryInsights
+import dev.artin.silicon.data.BatteryRateTracker
 import dev.artin.silicon.data.HardwareInfo
 import dev.artin.silicon.data.History
 import dev.artin.silicon.data.KillOutcome
@@ -14,7 +16,13 @@ import dev.artin.silicon.data.MonitorRepository
 import dev.artin.silicon.data.NetworkInfo
 import dev.artin.silicon.data.ProcessInfo
 import dev.artin.silicon.data.ProcessSnapshot
+import dev.artin.silicon.data.StressPoint
+import dev.artin.silicon.data.StressResult
+import dev.artin.silicon.data.StressRunner
 import dev.artin.silicon.data.TelemetrySnapshot
+import dev.artin.silicon.data.ThermalInsights
+import dev.artin.silicon.data.computeThermalInsights
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -45,6 +53,16 @@ data class MonitorUiState(
     val accessMode: AccessMode = AccessMode.LIMITED,
     val shizukuRunning: Boolean = false,
     val accessBusy: Boolean = true,
+    val batteryInsights: BatteryInsights = BatteryInsights(),
+    val thermalInsights: ThermalInsights = ThermalInsights(),
+)
+
+data class StressUiState(
+    val running: Boolean = false,
+    val durationSec: Int = 60,
+    val points: List<StressPoint> = emptyList(),
+    val result: StressResult? = null,
+    val error: String? = null,
 )
 
 data class ProcessUiState(
@@ -82,6 +100,12 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _network = MutableStateFlow(NetworkUiState())
     val networkState = _network.asStateFlow()
+
+    private val _stress = MutableStateFlow(StressUiState())
+    val stressState = _stress.asStateFlow()
+
+    private val batteryTracker = BatteryRateTracker()
+    private var stressJob: Job? = null
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val events = _events.asSharedFlow()
@@ -136,7 +160,16 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
                 .flatMapLatest { on -> if (on) ticker() else emptyFlow() }
                 .collect {
                     val snap = withContext(Dispatchers.IO) { runCatching { repo.sample() }.getOrNull() } ?: return@collect
-                    _ui.update { s -> s.copy(telemetry = snap, history = s.history.push(snap)) }
+                    val batteryInsights = batteryTracker.observe(snap.battery, snap.timeMs)
+                    val thermalInsights = computeThermalInsights(snap.cpu, snap.temperatures)
+                    _ui.update { s ->
+                        s.copy(
+                            telemetry = snap,
+                            history = s.history.push(snap),
+                            batteryInsights = batteryInsights,
+                            thermalInsights = thermalInsights,
+                        )
+                    }
                 }
         }
     }
@@ -288,8 +321,43 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ── Stability lab ────────────────────────────────────────────────────────
+
+    fun startStressTest(durationSec: Int) {
+        if (stressJob?.isActive == true) return
+        val duration = durationSec.coerceIn(15, 180)
+        _stress.value = StressUiState(running = true, durationSec = duration)
+        stressJob = viewModelScope.launch {
+            try {
+                val result = StressRunner(getApplication()).run(duration) { point ->
+                    _stress.update { it.copy(points = it.points + point) }
+                }
+                _stress.update { it.copy(running = false, result = result) }
+            } catch (cancelled: CancellationException) {
+                _stress.update { it.copy(running = false) }
+                throw cancelled
+            } catch (error: Throwable) {
+                _stress.update {
+                    it.copy(running = false, error = error.message ?: "The stress test could not run")
+                }
+            }
+        }
+    }
+
+    fun stopStressTest() {
+        stressJob?.cancel()
+        stressJob = null
+        _stress.update { it.copy(running = false) }
+    }
+
+    fun resetStressTest(durationSec: Int = _stress.value.durationSec) {
+        if (_stress.value.running) return
+        _stress.value = StressUiState(durationSec = durationSec.coerceIn(15, 180))
+    }
+
     override fun onCleared() {
         processJob?.cancel()
+        stressJob?.cancel()
         super.onCleared()
     }
 }

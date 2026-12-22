@@ -24,6 +24,7 @@ data class ProcessInfo(
     val state: String,
     val startedAtMs: Long?,
     val protected: Boolean,
+    val cpuTimeMs: Long = 0L,
 )
 
 data class ProcessSnapshot(
@@ -120,6 +121,7 @@ internal class ProcessReader(private val context: Context) {
                 state = p.state,
                 startedAtMs = startedAt?.takeIf { it > 0 && it <= now + 1000 },
                 protected = protected,
+                cpuTimeMs = ticks * 10L,
             )
         }
 

@@ -12,6 +12,7 @@ data class CoreReading(
     val maxFreqMhz: Int,
     val online: Boolean,
     val tier: CoreTier,
+    val governor: String? = null,
 )
 
 data class CpuReading(
@@ -84,6 +85,9 @@ data class NetworkInfo(
     val txBytesPerSec: Float = 0f,
     val totalRxBytes: Long = 0,
     val totalTxBytes: Long = 0,
+    val wifiRssiDbm: Int? = null,
+    val wifiSignalLabel: String? = null,
+    val ipAddress: String? = null,
 )
 
 data class GpuRuntime(

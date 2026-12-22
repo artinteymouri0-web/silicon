@@ -123,4 +123,39 @@ object Fmt {
 
     fun trimFloat(value: Float, decimals: Int = 1): String =
         String.format(Locale.US, "%.${decimals}f", value)
+
+    /** "1h 24m", "48m", "2d 3h". */
+    fun durationMinutes(minutes: Int?): String {
+        if (minutes == null || minutes <= 0) return "—"
+        val total = minutes.coerceAtMost(7 * 24 * 60)
+        val d = total / (24 * 60)
+        val h = (total % (24 * 60)) / 60
+        val m = total % 60
+        return when {
+            d > 0 -> "${d}d ${h}h"
+            h > 0 -> "${h}h ${if (m > 0) "${m}m" else ""}".trim()
+            else -> "${m}m"
+        }
+    }
+
+    /** Battery rate of change, e.g. "−12.4%/h" or "+38.0%/h". */
+    fun percentPerHour(value: Float?): String {
+        if (value == null || value.isNaN()) return "—"
+        val sign = if (value > 0f) "+" else if (value < 0f) "−" else ""
+        return String.format(Locale.US, "%s%.1f%%/h", sign, abs(value))
+    }
+
+    /** CPU time in compact form: "12.4 h", "42m 10s". */
+    fun cpuTime(ms: Long): String {
+        if (ms <= 0L) return "—"
+        val totalSec = ms / 1000L
+        val h = totalSec / 3600
+        val m = (totalSec % 3600) / 60
+        val s = totalSec % 60
+        return when {
+            h > 0 -> String.format(Locale.US, "%.1f h", ms / 3_600_000.0)
+            m > 0 -> String.format(Locale.US, "%dm %02ds", m, s)
+            else -> String.format(Locale.US, "%.1f s", ms / 1000.0)
+        }
+    }
 }
