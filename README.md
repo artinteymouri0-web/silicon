@@ -1,0 +1,174 @@
+<p align="center">
+  <img src="art/icon-512.png" width="132" alt="Silicon app icon" />
+</p>
+
+<h1 align="center">Silicon</h1>
+
+<p align="center">
+  <strong>See what your phone is really doing.</strong><br/>
+  A live hardware and process monitor for Android — built with Jetpack Compose.
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/artinteymouri0-web/silicon?style=flat-square&color=FF7A45" /></a>
+  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-6FE0A6?style=flat-square" />
+  <img alt="Kotlin 2.1" src="https://img.shields.io/badge/Kotlin-2.1-4FD6E8?style=flat-square" />
+  <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-8EA6FF?style=flat-square" />
+</p>
+
+---
+
+## Why Silicon
+
+Most "phone optimizer" apps show invented numbers and a big green "boost" button.
+Silicon does the opposite: it reads the kernel and Android system APIs directly,
+shows the real numbers, and tells you honestly when a value is unavailable.
+
+- **Live telemetry, once per second** — CPU load with a 60-second history, per-core
+  usage and clock, memory breakdown (used / cached / free), battery, network and
+  temperatures.
+- **Exact hardware identity** — reads `ro.soc.model` / `Build.SOC_MODEL` and matches it
+  against a curated SoC database (Snapdragon, Dimensity, Exynos, Tensor, Kirin) for the
+  marketing name, GPU, process node and launch year. Unknown platforms keep their raw
+  identifiers instead of guessing.
+- **A real 3D chip** — the Hardware tab draws the SoC package and die entirely in Compose
+  Canvas: etched brand/model/node, travelling pin pulses, orbiting sparks and a light sweep.
+  Drag the die to tilt it; release and it springs back.
+- **Process control** — lists processes with app icons, PID, threads, RSS and CPU%.
+  Search, filter (All / Apps / System), sort and stop apps. Core system processes are locked.
+- **Two hand-tuned themes** — dark **Obsidian lab** and light **titanium**, following the
+  system setting. Space Grotesk for display, Inter for copy, JetBrains Mono for data.
+- **No ads, no analytics, no network calls of its own.** Everything is measured on-device.
+
+## Screens
+
+| Tab | What it shows |
+| --- | --- |
+| **Live** | CPU hero gauge with flanking temperature and average clock, utilisation sparkline, per-core tiles, memory segments, thermal sensors, battery, network throughput. |
+| **Processes** | Searchable, sortable process table with access-tier pill (Root / Shizuku / Limited), process detail sheet and stop confirmation. The supervisor process loop only runs while this tab is visible. |
+| **Hardware** | Interactive 3D chip, quick specs, Processor (clusters + governors + ISA extensions), Graphics, Memory & Storage, Display, Software, Battery & power. Missing values show `—`. |
+
+## Install
+
+Grab the latest APK from the [Releases](../../releases/latest) page.
+
+| File | Install ID | Notes |
+| --- | --- | --- |
+| `Silicon-vX.Y.Z.apk` | `dev.artin.silicon` | Release build, signed. |
+| `Silicon-vX.Y.Z-debug.apk` | `dev.artin.silicon.debug` | Debug build, installs alongside release. |
+
+**Requires Android 8.0 (API 26) or newer.** The APK is universal (single APK, all ABIs).
+
+> The build is signed with a project keystore kept in this private repository so that
+> GitHub Actions can produce installable release APKs without external secrets.
+
+## Process visibility: root, Shizuku, or limited
+
+Android does not let a normal app enumerate other apps' processes. Silicon adapts:
+
+| Access tier | How to get it | Process list | Stopping a process |
+| --- | --- | --- | --- |
+| **Root** | Grant `su` when prompted (Magisk, KernelSU, …) | Every process in `/proc` | `am force-stop` for apps, `kill -9` for native processes |
+| **Shizuku** | Install [Shizuku](https://shizuku.rikka.app/) and start it over wireless ADB debugging, then grant Silicon access | Every process via shell-level `/proc` | `am force-stop` for apps; Shizuku cannot kill arbitrary native processes |
+| **Limited** | Nothing to install | Only what Android exposes to unprivileged apps | `killBackgroundProcesses` for background apps, best-effort |
+
+In Limited mode the Processes tab explains the restriction and offers *Grant access* when
+Shizuku is running, or *Recheck access* otherwise. The Live and Hardware tabs are never
+restricted by root/Shizuku, though some OEM kernels hide specific thermal zones or GPU
+clock nodes; Silicon shows `—` for those.
+
+## Build from source
+
+Requirements: JDK 17 and the Android SDK with **platform 35** and **build-tools 35.0.0**.
+
+```bash
+git clone https://github.com/artinteymouri0-web/silicon.git
+cd silicon
+./gradlew testDebugUnitTest assembleDebug
+# release APK (signed with keystore/signing.properties):
+./gradlew assembleRelease
+```
+
+The CI workflow in `.github/workflows/android.yml` runs unit tests, builds both APKs, runs
+lint, uploads APK artifacts for every push, and publishes a GitHub Release for any `v*` tag.
+
+| Toolchain | Version |
+| --- | --- |
+| Gradle | 8.9 (wrapper) |
+| Android Gradle Plugin | 8.7.3 |
+| Kotlin + Compose compiler plugin | 2.1.0 |
+| Compose BOM | 2025.01.00 |
+| compileSdk / targetSdk / minSdk | 35 / 35 / 26 |
+| Java | 17 |
+
+## Project layout
+
+```
+app/src/main/java/dev/artin/silicon/
+├── MainActivity.kt            single-activity entry point, edge-to-edge, splash screen
+├── MonitorViewModel.kt        StateFlows + polling loops (telemetry 1 s, processes 2.6 s)
+├── core/
+│   ├── Formatter.kt           locale-stable number formatting (Fmt)
+│   ├── SoC.kt                 SoC database and GPU renderer string parsing
+│   ├── Shell.kt               root → Shizuku → limited command bridge
+│   └── AppIconCache.kt        process label / launcher icon cache
+├── data/
+│   ├── CpuReader.kt            /proc/stat delta, per-core cpufreq
+│   ├── MemoryReader.kt         /proc/meminfo parser
+│   ├── ThermalReader.kt        /sys/class/thermal zones and normalisation
+│   ├── BatteryReader.kt        sticky battery intent
+│   ├── NetworkReader.kt        traffic stats, Wi-Fi link info
+│   ├── GpuReader.kt            KGSL / devfreq nodes + GL renderer
+│   ├── StorageReader.kt        StatFs
+│   ├── HardwareCollector.kt    static hardware facts
+│   ├── ProcessReader.kt        /proc enumeration, protection rules, kill logic
+│   └── MonitorRepository.kt    wires readers into snapshots
+└── ui/
+    ├── SiliconApp.kt           pager + floating dock + toast overlay
+    ├── Atmosphere.kt           background glows, lattice and circuit traces
+    ├── theme/                  colour tokens, typography, spacing, metric palette
+    ├── components/             panels, gauges, charts, 3D chip, dock
+    ├── icons/SiIcons.kt        generated stroke icon set
+    └── screens/                Live, Processes, Hardware
+```
+
+Unit tests cover `Fmt`, the SoC resolver, the meminfo parser, thermal normalisation and
+history accumulation.
+
+## Permissions
+
+| Permission | Why |
+| --- | --- |
+| `QUERY_ALL_PACKAGES` | Resolve labels and icons for every process. Silicon is a sideloaded system tool, not a Play Store app. |
+| `KILL_BACKGROUND_PROCESSES` | Best-effort stop on unprivileged devices. |
+| `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Network type, Wi-Fi standard, link speed and traffic stats. |
+| `moe.shizuku.manager.permission.API_V23` | Optional shell-level access through Shizuku when the user grants it. |
+
+Root access is requested with `su -c id` when the app starts; nothing runs without the grant.
+
+## Known limitations
+
+- Kernel threads are hidden from the process list on purpose.
+- Process CPU% is a delta between samples; the first sample after opening the tab reads 0%.
+- `kill -9` on native processes is only available with root.
+- Some devices expose no readable thermal zones, no GPU frequency nodes, or no HDR / peak
+  luminance metadata. Those rows show `—` / "Not reported" instead of fallback numbers.
+- The SoC database lists well-documented chips only; unrecognised hardware falls back to
+  the raw platform identifiers from the device.
+
+## Credits & licenses
+
+Silicon's source is released under the [MIT License](LICENSE).
+
+| Asset | Source | License |
+| --- | --- | --- |
+| Launcher icon | Adapted from *“microprocessor-computer-chip-overheat”* in **Streamline Freehand Color** by [Streamline](https://github.com/webalys-hq/streamline-vectors), via [Iconify](https://iconify.design/). Recoloured to the obsidian/ivory/copper palette and recomposed for the adaptive icon. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| In-app 3D chip | Original artwork drawn with Jetpack Compose `Canvas` (`ui/components/Chip3D.kt`). | MIT |
+| Icons | [Lucide](https://lucide.dev/) v0.469.0, path data converted to `ui/icons/SiIcons.kt`. | [ISC](https://github.com/lucide-icons/lucide/blob/main/LICENSE) |
+| Space Grotesk | Florian Karsten | [SIL OFL 1.1](https://openfontlicense.org/) |
+| Inter | Rasmus Andersson | [SIL OFL 1.1](https://openfontlicense.org/) |
+| JetBrains Mono | JetBrains | [SIL OFL 1.1](https://openfontlicense.org/) |
+| Shizuku API & provider | [RikkaApps/Shizuku-API](https://github.com/RikkaApps/Shizuku-API) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
+
+The icon attribution above satisfies the CC BY 4.0 requirement to credit the original
+author and indicate changes.
