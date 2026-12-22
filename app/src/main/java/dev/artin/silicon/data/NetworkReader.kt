@@ -17,6 +17,19 @@ internal class NetworkReader(private val context: Context) {
     private var prevTx = -1L
     private var prevTime = 0L
 
+    // Link facts (transport, Wi-Fi generation, link speed) change rarely and cost a
+    // few binder round-trips, so they are refreshed at most every few seconds while
+    // the byte counters are sampled at the caller's cadence.
+    private var linkCachedAt = 0L
+    private var cachedLink: LinkInfo? = null
+
+    private data class LinkInfo(
+        val transport: String,
+        val linkSpeedMbps: Int?,
+        val wifiStandard: String?,
+        val wifiBand: String?,
+    )
+
     fun read(): NetworkInfo {
         val now = SystemClock.elapsedRealtime()
         val totalRx = TrafficStats.getTotalRxBytes().let { if (it < 0) 0L else it }
@@ -26,7 +39,9 @@ internal class NetworkReader(private val context: Context) {
         var txRate = 0f
         if (prevRx >= 0 && prevTime > 0) {
             val dt = (now - prevTime) / 1000f
-            if (dt > 0.05f) {
+            // Gaps longer than a few seconds mean sampling was paused; skip that delta
+            // instead of smearing the whole pause into one spike.
+            if (dt in 0.02f..3.5f) {
                 val dRx = totalRx - prevRx
                 val dTx = totalTx - prevTx
                 if (dRx >= 0) rxRate = dRx / dt
@@ -37,13 +52,35 @@ internal class NetworkReader(private val context: Context) {
         prevTx = totalTx
         prevTime = now
 
+        val link = if (cachedLink == null || now - linkCachedAt >= LINK_CACHE_MS) {
+            readLink().also {
+                cachedLink = it
+                linkCachedAt = now
+            }
+        } else cachedLink!!
+
+        return NetworkInfo(
+            transport = link.transport,
+            linkSpeedMbps = link.linkSpeedMbps,
+            wifiStandard = link.wifiStandard,
+            wifiBand = link.wifiBand,
+            rxBytesPerSec = rxRate,
+            txBytesPerSec = txRate,
+            totalRxBytes = totalRx,
+            totalTxBytes = totalTx,
+        )
+    }
+
+    private fun readLink(): LinkInfo {
         var transport = "Offline"
         var linkSpeed: Int? = null
         var wifiStandard: String? = null
         var wifiBand: String? = null
 
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val caps = cm?.let { c -> c.activeNetwork?.let { c.getNetworkCapabilities(it) } }
+        val caps = runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        }.getOrNull()
         if (caps != null) {
             transport = when {
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
@@ -60,17 +97,11 @@ internal class NetworkReader(private val context: Context) {
                 }
             }
         }
+        return LinkInfo(transport, linkSpeed, wifiStandard, wifiBand)
+    }
 
-        return NetworkInfo(
-            transport = transport,
-            linkSpeedMbps = linkSpeed,
-            wifiStandard = wifiStandard,
-            wifiBand = wifiBand,
-            rxBytesPerSec = rxRate,
-            txBytesPerSec = txRate,
-            totalRxBytes = totalRx,
-            totalTxBytes = totalTx,
-        )
+    private companion object {
+        const val LINK_CACHE_MS = 3000L
     }
 
     @Suppress("DEPRECATION")

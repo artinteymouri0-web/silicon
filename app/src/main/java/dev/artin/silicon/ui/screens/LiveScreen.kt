@@ -1,7 +1,9 @@
 package dev.artin.silicon.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -33,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.artin.silicon.MonitorUiState
+import dev.artin.silicon.NetworkUiState
 import dev.artin.silicon.core.Fmt
 import dev.artin.silicon.data.BatteryInfo
 import dev.artin.silicon.data.CoreReading
@@ -65,6 +69,7 @@ import dev.artin.silicon.ui.components.MetricGauge
 import dev.artin.silicon.ui.components.Overline
 import dev.artin.silicon.ui.components.Panel
 import dev.artin.silicon.ui.components.Pill
+import dev.artin.silicon.ui.components.ScrollingSparkline
 import dev.artin.silicon.ui.components.SegmentedBar
 import dev.artin.silicon.ui.components.ShimmerBox
 import dev.artin.silicon.ui.components.Sparkline
@@ -86,6 +91,7 @@ import kotlin.math.roundToInt
 @Composable
 fun LiveScreen(
     state: MonitorUiState,
+    networkState: State<NetworkUiState>,
     onToggleLive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -123,7 +129,13 @@ fun LiveScreen(
             item(key = "memory") { MemoryPanel(memory = snapshot.memory) }
             item(key = "thermal") { ThermalPanel(temperatures = snapshot.temperatures) }
             item(key = "battery") { BatteryPanel(battery = snapshot.battery) }
-            item(key = "network") { NetworkPanel(network = snapshot.network, history = history) }
+            item(key = "network") {
+                NetworkPanel(
+                    networkState = networkState,
+                    fallback = snapshot.network,
+                    fallbackHistory = history,
+                )
+            }
             item(key = "footer") { LiveFooter(snapshot) }
         }
     }
@@ -815,9 +827,16 @@ private fun MiniStat(
 
 @Composable
 private fun NetworkPanel(
-    network: NetworkInfo,
-    history: History,
+    networkState: State<NetworkUiState>,
+    fallback: NetworkInfo,
+    fallbackHistory: History,
 ) {
+    // Reading the fast state here (rather than in LiveScreen) keeps 4 Hz updates from
+    // recomposing the whole Live tab; only this panel follows the high-rate samples.
+    val fast = networkState.value
+    val network = fast.info ?: fallback
+    val rxHistory = fast.rxHistory.ifEmpty { fallbackHistory.netRx }
+    val txHistory = fast.txHistory.ifEmpty { fallbackHistory.netTx }
     val scheme = MaterialTheme.colorScheme
     val m = Metric.colors
     val transportIcon = when (network.transport) {
@@ -846,16 +865,16 @@ private fun NetworkPanel(
                 label = "Download",
                 icon = SiIcons.ArrowDown,
                 tint = m.netDown,
-                rate = Fmt.rate(network.rxBytesPerSec),
-                values = history.netRx,
+                bytesPerSec = network.rxBytesPerSec,
+                values = rxHistory,
             )
             RateBlock(
                 modifier = Modifier.weight(1f),
                 label = "Upload",
                 icon = SiIcons.ArrowUp,
                 tint = m.netUp,
-                rate = Fmt.rate(network.txBytesPerSec),
-                values = history.netTx,
+                bytesPerSec = network.txBytesPerSec,
+                values = txHistory,
             )
         }
         val details = buildList {
@@ -906,11 +925,18 @@ private fun RateBlock(
     label: String,
     icon: ImageVector,
     tint: Color,
-    rate: String,
+    bytesPerSec: Float,
     values: List<Float>,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // Samples arrive every 250 ms; ease the readout across the same span so the
+    // number rolls continuously instead of snapping once per sample.
+    val animatedRate by animateFloatAsState(
+        targetValue = bytesPerSec.coerceAtLeast(0f),
+        animationSpec = tween(durationMillis = 250, easing = LinearEasing),
+        label = "rateValue",
+    )
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(icon = icon, tint = tint, size = 30.dp, iconSize = 15.dp)
@@ -919,21 +945,21 @@ private fun RateBlock(
         }
         Spacer(Modifier.height(Space.sm))
         Text(
-            text = rate,
+            text = Fmt.rate(animatedRate),
             style = DataText.medium,
             color = scheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(Space.sm))
-        Sparkline(
+        ScrollingSparkline(
             values = values,
             color = tint,
+            window = 64,
+            stepMillis = 250,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(38.dp),
-            showGuide = false,
-            smooth = false,
         )
     }
 }

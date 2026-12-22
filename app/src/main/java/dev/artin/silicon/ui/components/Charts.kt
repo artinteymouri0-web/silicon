@@ -1,6 +1,8 @@
 package dev.artin.silicon.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -8,7 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -159,6 +165,127 @@ fun Sparkline(
         // Head marker — the "now" sample.
         val head = pts.last()
         drawCircle(color = color.copy(alpha = 0.20f), radius = 7.dp.toPx() * progress.coerceAtLeast(0.05f), center = head)
+        drawCircle(color = color, radius = 3.2.dp.toPx(), center = head)
+        drawCircle(color = Color.White.copy(alpha = 0.9f), radius = 1.3.dp.toPx(), center = head)
+    }
+}
+
+/**
+ * Throughput sparkline that scrolls continuously. Whenever a new sample lands in
+ * [values] the whole trace glides one slot to the left over [stepMillis] while the
+ * fresh sample enters from the right edge, so live network graphs flow instead of
+ * jumping once per sample. [stepMillis] should match the producer cadence
+ * (250 ms for the 4 Hz network ticker).
+ */
+@Composable
+fun ScrollingSparkline(
+    values: List<Float>,
+    color: Color,
+    modifier: Modifier = Modifier,
+    window: Int = 64,
+    stepMillis: Int = 250,
+    fill: Boolean = true,
+) {
+    val target = remember(values, window) { values.takeLast(window).toList() }
+    var from by remember { mutableStateOf(target) }
+    var to by remember { mutableStateOf(target) }
+    val shift = remember { Animatable(1f) }
+
+    LaunchedEffect(target) {
+        if (target == to) return@LaunchedEffect
+        from = to
+        to = target
+        shift.snapTo(0f)
+        shift.animateTo(1f, tween(durationMillis = stepMillis, easing = LinearEasing))
+    }
+
+    // Auto-scale over the data currently on screen; animate so a new peak zooms smoothly.
+    val scaleTarget = remember(to, from) {
+        val peak = maxOf(to.maxOrNull() ?: 0f, from.maxOrNull() ?: 0f)
+        (peak * 1.25f).coerceAtLeast(1f)
+    }
+    val scale by animateFloatAsState(
+        targetValue = scaleTarget,
+        animationSpec = tween(durationMillis = 280, easing = LinearEasing),
+        label = "sparkScale",
+    )
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val padX = 5.dp.toPx()
+        val padTop = 5.dp.toPx()
+        val padBottom = 3.dp.toPx()
+        val plotW = (w - padX * 2f).coerceAtLeast(1f)
+        val plotH = (h - padTop - padBottom).coerceAtLeast(1f)
+        val bottom = padTop + plotH
+        fun yAt(v: Float): Float = padTop + (1f - (v / scale).coerceIn(0f, 1f)) * plotH
+
+        if (to.isEmpty()) {
+            drawLine(
+                color = color.copy(alpha = 0.30f),
+                start = Offset(padX, bottom),
+                end = Offset(w - padX, bottom),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            return@Canvas
+        }
+
+        // Slide only when the window is full and exactly one new sample was appended.
+        val p = shift.value
+        val slide = to.size == window && from.size == window && from.drop(1) == to.dropLast(1)
+        val pts: List<Offset> = if (slide) {
+            val step = plotW / (window - 1).toFloat()
+            val n = window + 1
+            ArrayList<Offset>(n).apply {
+                for (k in 0 until n) {
+                    val v = if (k < window) from[k] else to.last()
+                    add(Offset(padX + (k - p) * step, yAt(v)))
+                }
+            }
+        } else if (to.size == 1) {
+            listOf(Offset(padX + plotW, yAt(to[0])))
+        } else {
+            to.mapIndexed { i, v -> Offset(padX + plotW * i / (to.size - 1).toFloat(), yAt(v)) }
+        }
+
+        val line = Path()
+        line.moveTo(pts[0].x, pts[0].y)
+        for (i in 1 until pts.size) line.lineTo(pts[i].x, pts[i].y)
+
+        if (fill && pts.size > 1) {
+            val fillPath = Path()
+            fillPath.addPath(line)
+            fillPath.lineTo(pts.last().x, bottom)
+            fillPath.lineTo(pts.first().x, bottom)
+            fillPath.close()
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0f)),
+                    startY = padTop,
+                    endY = h,
+                ),
+            )
+        }
+
+        // Soft glow under a crisp stroke.
+        drawPath(
+            path = line,
+            color = color.copy(alpha = 0.16f),
+            style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+        drawPath(
+            path = line,
+            color = color,
+            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+
+        // Head marker — the newest sample, sliding in from the right edge.
+        val head = pts.last()
+        drawCircle(color = color.copy(alpha = 0.20f), radius = 7.dp.toPx(), center = head)
         drawCircle(color = color, radius = 3.2.dp.toPx(), center = head)
         drawCircle(color = Color.White.copy(alpha = 0.9f), radius = 1.3.dp.toPx(), center = head)
     }

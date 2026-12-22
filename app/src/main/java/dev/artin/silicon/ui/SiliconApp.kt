@@ -51,6 +51,9 @@ private data class ToastMessage(val id: Long, val text: String)
 fun SiliconApp(vm: MonitorViewModel = viewModel()) {
     val ui by vm.uiState.collectAsStateWithLifecycle()
     val processes by vm.processState.collectAsStateWithLifecycle()
+    // Kept as a State object (not read here) so 4 Hz network updates only recompose
+    // the network panel inside the Live tab.
+    val networkState = vm.networkState.collectAsStateWithLifecycle()
 
     // Pause polling while the app is in the background.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -97,6 +100,7 @@ fun SiliconApp(vm: MonitorViewModel = viewModel()) {
             when (page) {
                 0 -> LiveScreen(
                     state = ui,
+                    networkState = networkState,
                     onToggleLive = vm::toggleLive,
                 )
                 1 -> ProcessesScreen(

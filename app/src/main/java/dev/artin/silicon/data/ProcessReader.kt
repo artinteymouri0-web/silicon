@@ -48,15 +48,25 @@ internal class ProcessReader(private val context: Context) {
     private val pageSizeKb: Long by lazy { readPageSizeKb() }
 
     fun sample(mode: AccessMode): ProcessSnapshot {
+        var shellFailure: String? = null
         val raw: List<RawProc> = when (mode) {
-            AccessMode.ROOT, AccessMode.SHIZUKU -> readViaShell()
+            AccessMode.ROOT, AccessMode.SHIZUKU -> {
+                val scan = readViaShell()
+                shellFailure = scan.second
+                scan.first
+            }
             AccessMode.LIMITED -> readLocally()
         }
         if (raw.isEmpty()) {
+            val detail = when {
+                mode == AccessMode.LIMITED -> null
+                !shellFailure.isNullOrBlank() -> "Shell: $shellFailure"
+                else -> "Could not read the process table"
+            }
             return ProcessSnapshot(
                 timestampMs = System.currentTimeMillis(),
                 mode = mode,
-                error = if (mode == AccessMode.LIMITED) null else "Could not read the process table",
+                error = detail,
             )
         }
 
@@ -124,35 +134,56 @@ internal class ProcessReader(private val context: Context) {
 
     // ── Privileged path ──────────────────────────────────────────────────────
 
-    private fun readViaShell(): List<RawProc> {
+    /**
+     * Reads the process table through the privileged shell (root or Shizuku).
+     *
+     * The whole scan is one POSIX `sh` script that uses only shell builtins and buffers
+     * its result, so it finishes in a single `printf` even on shells where `printf` is
+     * not a builtin. Fields are separated by literal tabs (no octal escapes that vary
+     * between shells). Returns the parsed rows plus an error detail when nothing came
+     * back, so the UI can explain *why* instead of showing a generic failure.
+     */
+    private fun readViaShell(): Pair<List<RawProc>, String?> {
+        val tab = "\t"
+        val nl = "\n"
         val script = """
+            out=
             for p in /proc/[0-9]*; do
-              pid=${'$'}{p#/proc/}
               [ -r "${'$'}p/stat" ] || continue
+              pid=${'$'}{p#/proc/}
               IFS= read -r st < "${'$'}p/stat" 2>/dev/null || continue
-              rss=0; uid=0
-              while IFS= read -r k v rest; do
+              rss=0
+              uid=0
+              while read k v rest; do
                 case "${'$'}k" in
-                  VmRSS:) rss=${'$'}v ;;
-                  Uid:) uid=${'$'}v ;;
+                  Uid:*) uid=${'$'}v ;;
+                  VmRSS:*) rss=${'$'}v; break ;;
                 esac
               done < "${'$'}p/status" 2>/dev/null
-              cmd=""
+              cmd=
               IFS= read -r cmd < "${'$'}p/cmdline" 2>/dev/null
-              printf '%s\037%s\037%s\037%s\037%s\n' "${'$'}pid" "${'$'}st" "${'$'}rss" "${'$'}uid" "${'$'}cmd"
+              out="${'$'}out${'$'}pid$tab${'$'}st$tab${'$'}rss$tab${'$'}uid$tab${'$'}cmd$nl"
             done
+            printf '%s' "${'$'}out"
         """.trimIndent()
-        val result = Shell.run(script, timeoutMs = 9000L)
-        if (result.stdout.isBlank()) return emptyList()
+        val result = Shell.run(script, timeoutMs = 12000L)
+        if (result.stdout.isBlank()) {
+            val detail = when {
+                !result.ok -> result.errorText.ifBlank { "shell exited with code ${result.exitCode}" }
+                result.stderr.isNotBlank() -> result.stderr.trim().lines().first()
+                else -> "the shell returned no process data"
+            }
+            return emptyList<RawProc>() to detail
+        }
         val out = ArrayList<RawProc>(256)
         for (line in result.stdout.lineSequence()) {
             if (line.isBlank()) continue
-            val parts = line.split('\u001F')
+            val parts = line.split('\t', limit = 5)
             if (parts.size < 5) continue
-            val pid = parts[0].toIntOrNull() ?: continue
+            val pid = parts[0].trim().toIntOrNull() ?: continue
             val stat = parseStat(pid, parts[1]) ?: continue
-            val rssKb = parts[2].toLongOrNull() ?: stat.rssPages * pageSizeKb
-            val uid = parts[3].toIntOrNull() ?: 0
+            val rssKb = parts[2].trim().toLongOrNull()?.takeIf { it > 0L } ?: (stat.rssPages * pageSizeKb)
+            val uid = parts[3].trim().toIntOrNull() ?: 0
             val cmdRaw = parts[4]
             out += RawProc(
                 pid = pid, ppid = stat.ppid, comm = stat.comm, command = sanitizeCommand(cmdRaw),
@@ -160,7 +191,7 @@ internal class ProcessReader(private val context: Context) {
                 startTicks = stat.startTicks, rssKb = rssKb, uid = uid,
             )
         }
-        return out
+        return out to null
     }
 
     // ── Unprivileged fallback ────────────────────────────────────────────────

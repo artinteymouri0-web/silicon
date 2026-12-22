@@ -1,6 +1,7 @@
 package dev.artin.silicon
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.artin.silicon.core.AccessMode
@@ -10,6 +11,7 @@ import dev.artin.silicon.data.HardwareInfo
 import dev.artin.silicon.data.History
 import dev.artin.silicon.data.KillOutcome
 import dev.artin.silicon.data.MonitorRepository
+import dev.artin.silicon.data.NetworkInfo
 import dev.artin.silicon.data.ProcessInfo
 import dev.artin.silicon.data.ProcessSnapshot
 import dev.artin.silicon.data.TelemetrySnapshot
@@ -53,6 +55,20 @@ data class ProcessUiState(
     val error: String? = null,
 )
 
+/**
+ * High-cadence network state, sampled four times a second so the throughput
+ * readout and charts on the Live tab move smoothly instead of stepping once
+ * per second with the rest of the telemetry.
+ */
+data class NetworkUiState(
+    val info: NetworkInfo? = null,
+    val rxHistory: List<Float> = emptyList(),
+    val txHistory: List<Float> = emptyList(),
+)
+
+private const val NETWORK_SAMPLE_MS = 250L
+private const val NETWORK_HISTORY = 64
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class MonitorViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -63,6 +79,9 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _processes = MutableStateFlow(ProcessUiState())
     val processState = _processes.asStateFlow()
+
+    private val _network = MutableStateFlow(NetworkUiState())
+    val networkState = _network.asStateFlow()
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val events = _events.asSharedFlow()
@@ -91,6 +110,25 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
             if (hw != null) _ui.update { it.copy(hardware = hw) }
         }
 
+        // Network throughput: four samples per second while visible and not paused.
+        viewModelScope.launch {
+            combine(live, appActive) { isLive, isActive -> isLive && isActive }
+                .distinctUntilChanged()
+                .flatMapLatest { on -> if (on) networkTicker() else emptyFlow() }
+                .collect {
+                    val info = withContext(Dispatchers.IO) {
+                        runCatching { repo.sampleNetworkFast() }.getOrNull()
+                    } ?: return@collect
+                    _network.update { s ->
+                        NetworkUiState(
+                            info = info,
+                            rxHistory = (s.rxHistory + info.rxBytesPerSec).takeLast(NETWORK_HISTORY),
+                            txHistory = (s.txHistory + info.txBytesPerSec).takeLast(NETWORK_HISTORY),
+                        )
+                    }
+                }
+        }
+
         // Live telemetry: one sample per second while visible and not paused.
         viewModelScope.launch {
             combine(live, appActive) { isLive, isActive -> isLive && isActive }
@@ -107,6 +145,21 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         while (currentCoroutineContext().isActive) {
             emit(Unit)
             delay(1000L)
+        }
+    }
+
+    /**
+     * Fast network loop. It is deliberately separate from the 1 Hz telemetry loop so
+     * throughput can be measured and animated at 4 Hz without re-reading thermals,
+     * storage or memory that often. Paced against a fixed clock so the 250 ms chart
+     * interpolation lines up with real arrivals.
+     */
+    private fun networkTicker(): Flow<Unit> = flow {
+        while (currentCoroutineContext().isActive) {
+            val started = SystemClock.elapsedRealtime()
+            emit(Unit)
+            val spent = SystemClock.elapsedRealtime() - started
+            delay((NETWORK_SAMPLE_MS - spent).coerceAtLeast(60L))
         }
     }
 

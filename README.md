@@ -25,8 +25,9 @@ Silicon does the opposite: it reads the kernel and Android system APIs directly,
 shows the real numbers, and tells you honestly when a value is unavailable.
 
 - **Live telemetry, once per second** — CPU load with a 60-second history, per-core
-  usage and clock, memory breakdown (used / cached / free), battery, network and
-  temperatures.
+  usage and clock, memory breakdown (used / cached / free), battery and temperatures.
+  Network throughput is measured four times a second so the download/upload readouts
+  and their scrolling graphs move smoothly instead of stepping once per second.
 - **Exact hardware identity** — reads `ro.soc.model` / `Build.SOC_MODEL` and matches it
   against a curated SoC database (Snapdragon, Dimensity, Exynos, Tensor, Kirin) for the
   marketing name, GPU, process node and launch year. Unknown platforms keep their raw
@@ -44,7 +45,7 @@ shows the real numbers, and tells you honestly when a value is unavailable.
 
 | Tab | What it shows |
 | --- | --- |
-| **Live** | CPU hero gauge with flanking temperature and average clock, utilisation sparkline, per-core tiles, memory segments, thermal sensors, battery, network throughput. |
+| **Live** | CPU hero gauge with flanking temperature and average clock, utilisation sparkline, per-core tiles, memory segments, thermal sensors, battery, and a 4 Hz network panel with smoothly scrolling download/upload traces. |
 | **Processes** | Searchable, sortable process table with access-tier pill (Root / Shizuku / Limited), process detail sheet and stop confirmation. The supervisor process loop only runs while this tab is visible. |
 | **Hardware** | Interactive 3D chip, quick specs, Processor (clusters + governors + ISA extensions), Graphics, Memory & Storage, Display, Software, Battery & power. Missing values show `—`. |
 
@@ -70,6 +71,11 @@ Android does not let a normal app enumerate other apps' processes. Silicon adapt
 | --- | --- | --- | --- |
 | **Root** | Grant `su` when prompted (Magisk, KernelSU, …) | Every process in `/proc` | `am force-stop` for apps, `kill -9` for native processes |
 | **Shizuku** | Install [Shizuku](https://shizuku.rikka.app/) and start it over wireless ADB debugging, then grant Silicon access | Every process via shell-level `/proc` | `am force-stop` for apps; Shizuku cannot kill arbitrary native processes |
+
+> Shizuku commands are waited on with `ShizukuRemoteProcess.waitForTimeout` (the default
+> `Process.waitFor(timeout)` aborts immediately on remote processes). If a scan ever
+> fails, the Processes tab now shows the shell's own error message instead of a generic
+> failure.
 | **Limited** | Nothing to install | Only what Android exposes to unprivileged apps | `killBackgroundProcesses` for background apps, best-effort |
 
 In Limited mode the Processes tab explains the restriction and offers *Grant access* when

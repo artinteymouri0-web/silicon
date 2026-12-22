@@ -11,6 +11,9 @@ internal class MonitorRepository(private val app: Application) {
     private val thermalReader = ThermalReader()
     private val batteryReader = BatteryReader(app)
     private val networkReader = NetworkReader(app)
+    // A dedicated reader for the high-rate (4 Hz) network ticker so its byte deltas
+    // are measured on their own timeline, independent of the 1 Hz telemetry sample.
+    private val fastNetworkReader = NetworkReader(app)
     private val gpuReader = GpuReader()
     private val processReader = ProcessReader(app)
 
@@ -41,6 +44,8 @@ internal class MonitorRepository(private val app: Application) {
             uptimeSeconds = SystemClock.elapsedRealtime() / 1000L,
         )
     }
+
+    fun sampleNetworkFast(): NetworkInfo = fastNetworkReader.read()
 
     fun sampleProcesses(mode: AccessMode): ProcessSnapshot = processReader.sample(mode)
 
