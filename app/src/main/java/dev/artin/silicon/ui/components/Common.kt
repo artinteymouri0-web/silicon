@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +52,7 @@ import dev.artin.silicon.ui.theme.Hairline
 import dev.artin.silicon.ui.theme.Line
 import dev.artin.silicon.ui.theme.LineSoft
 import dev.artin.silicon.ui.theme.Space
+import dev.artin.silicon.ui.theme.isDarkUi
 
 /** Rounded graphite surface used for every card in the app. */
 @Composable
@@ -62,7 +62,7 @@ fun Panel(
     contentPadding: PaddingValues = PaddingValues(Space.lg),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkUi()
     val shape = RoundedCornerShape(26.dp)
     val fill = if (dark) {
         Brush.verticalGradient(listOf(GraphiteRaised, Graphite))
@@ -90,7 +90,7 @@ fun TileBox(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkUi()
     val shape = RoundedCornerShape(16.dp)
     val bg = if (dark) scheme.surfaceContainerHigh.copy(alpha = 0.62f) else scheme.surfaceContainerLowest.copy(alpha = 0.9f)
     val border = tint?.copy(alpha = 0.22f) ?: if (dark) scheme.outlineVariant.copy(alpha = 0.9f) else scheme.outline.copy(alpha = 0.55f)

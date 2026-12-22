@@ -98,7 +98,7 @@ internal fun computeThermalInsights(cpu: CpuReading, temperatures: Temperatures)
     val avgRatio = if (active.isNotEmpty()) {
         active.map { it.freqMhz.toFloat() / it.maxFreqMhz.toFloat() }.average().toFloat().coerceIn(0f, 1f)
     } else null
-    val ratio = avgRatio
+    val ratio = topRatio
     val throttled = ratio != null && peak != null &&
         ratio < 0.86f && peak >= 42f && cpu.totalPercent >= 15f
     val level = when {
@@ -110,7 +110,7 @@ internal fun computeThermalInsights(cpu: CpuReading, temperatures: Temperatures)
     }
     return ThermalInsights(
         throttled = throttled,
-        freqCapRatio = topRatio,
+        freqCapRatio = ratio,
         level = level,
         peakC = peak,
     )

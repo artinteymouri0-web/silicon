@@ -8,7 +8,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +42,7 @@ import dev.artin.silicon.ui.theme.CopperDeep
 import dev.artin.silicon.ui.theme.GraphiteHigh
 import dev.artin.silicon.ui.theme.Hairline
 import dev.artin.silicon.ui.theme.Line
+import dev.artin.silicon.ui.theme.isDarkUi
 
 private data class DockItem(val icon: ImageVector, val label: String)
 
@@ -62,7 +62,7 @@ fun SiliconDock(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkUi()
     val shape = RoundedCornerShape(28.dp)
 
     Row(
@@ -107,7 +107,7 @@ private fun DockTab(
         label = "dockEnd",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) Color(0xFF2A1108) else (if (isSystemInDarkTheme()) Color(0xFF97A4B7) else Color(0xFF4F5B6C)),
+        targetValue = if (selected) Color(0xFF2A1108) else (if (isDarkUi()) Color(0xFF97A4B7) else Color(0xFF4F5B6C)),
         animationSpec = tween(220),
         label = "dockContent",
     )

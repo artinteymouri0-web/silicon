@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import dev.artin.silicon.ui.theme.Copper
 import dev.artin.silicon.ui.theme.Ion
 import dev.artin.silicon.ui.theme.Metric
+import dev.artin.silicon.ui.theme.isDarkUi
 
 /**
  * Ambient background: slow-breathing colour glows, a faint dot lattice and a pair
@@ -39,7 +39,7 @@ fun Atmosphere(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkUi()
     val scheme = MaterialTheme.colorScheme
     val metrics = Metric.colors
     val transition = rememberInfiniteTransition(label = "atmosphere")

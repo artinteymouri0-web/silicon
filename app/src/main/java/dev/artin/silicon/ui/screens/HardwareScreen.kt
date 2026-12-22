@@ -3,7 +3,6 @@ package dev.artin.silicon.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +71,7 @@ import dev.artin.silicon.ui.icons.SiIcons
 import dev.artin.silicon.ui.theme.DataText
 import dev.artin.silicon.ui.theme.Metric
 import dev.artin.silicon.ui.theme.Space
+import dev.artin.silicon.ui.theme.isDarkUi
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -242,7 +242,7 @@ private fun ChipHeroCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val m = Metric.colors
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkUi()
     val soc = hardware.soc
     val palette = chipPalette(soc.brand)
 

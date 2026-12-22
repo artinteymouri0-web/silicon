@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +85,7 @@ import dev.artin.silicon.ui.theme.DataText
 import dev.artin.silicon.ui.theme.Metric
 import dev.artin.silicon.ui.theme.Space
 import dev.artin.silicon.ui.theme.loadColor
+import dev.artin.silicon.ui.theme.isDarkUi
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -661,7 +661,7 @@ private fun ProcessRow(
 ) {
     val scheme = MaterialTheme.colorScheme
     val m = Metric.colors
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkUi()
     val context = LocalContext.current
     val icon = remember(item.packageName) { AppIconCache.icon(context, item.packageName) }
     val shape = RoundedCornerShape(18.dp)

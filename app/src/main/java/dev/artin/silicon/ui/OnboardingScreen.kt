@@ -28,7 +28,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -100,6 +99,7 @@ import dev.artin.silicon.ui.theme.Ion
 import dev.artin.silicon.ui.theme.Metric
 import dev.artin.silicon.ui.theme.MetricPalette
 import dev.artin.silicon.ui.theme.Space
+import dev.artin.silicon.ui.theme.isDarkUi
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -257,7 +257,7 @@ fun OnboardingScreen(
         animationSpec = tween(560),
         label = "tourAccent",
     )
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkUi()
 
     // Drifting aurora glows behind the tour, tinted by the active section.
     val aurora = rememberInfiniteTransition(label = "aurora")
@@ -947,7 +947,7 @@ private fun SectionHero(
     pagerState: PagerState,
     modifier: Modifier = Modifier,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkUi()
     val scheme = MaterialTheme.colorScheme
     val accent = page.accent
     val transition = rememberInfiniteTransition(label = "hero-${page.id}")

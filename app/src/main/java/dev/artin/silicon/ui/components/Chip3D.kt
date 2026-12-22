@@ -11,15 +11,17 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -51,6 +53,7 @@ import dev.artin.silicon.core.SocBrand
 import dev.artin.silicon.core.SocProfile
 import dev.artin.silicon.ui.theme.JetBrainsMono
 import dev.artin.silicon.ui.theme.SpaceGrotesk
+import dev.artin.silicon.ui.theme.isDarkUi
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
@@ -110,9 +113,11 @@ fun chipPalette(brand: SocBrand): ChipPalette = when (brand) {
 @Composable
 fun ChipHero(
     soc: SocProfile,
+    loadPercent: Float = 0f,
+    tempC: Float? = null,
     modifier: Modifier = Modifier,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkUi()
     val palette = remember(soc.brand) { chipPalette(soc.brand) }
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -189,25 +194,32 @@ fun ChipHero(
         label = "chipTiltY",
     )
 
-    val idle = rememberInfiniteTransition(label = "chipIdle")
-    val wobble by idle.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(5600, easing = LinearEasing), RepeatMode.Restart),
-        label = "chipWobble",
-    )
-    val chase by idle.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2300, easing = LinearEasing), RepeatMode.Restart),
-        label = "pinChase",
-    )
-    val sweep by idle.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3900, easing = LinearEasing), RepeatMode.Restart),
-        label = "dieSweep",
-    )
+    // A single continuous clock whose speed follows the real CPU load. Keeping one
+    // accumulator (instead of keying an infinite transition) means the motion never
+    // jumps when load changes, it simply breathes faster under pressure.
+    val loadNow = rememberUpdatedState(loadPercent.coerceIn(0f, 100f))
+    val energy = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (last != 0L) {
+                    val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    energy.floatValue += dt * (0.55f + (loadNow.value / 100f) * 2.1f)
+                }
+                last = now
+            }
+        }
+    }
+    val seconds = energy.floatValue
+    val wobble = (seconds / 3.1f) % 1f
+    val chase = (seconds / 1.27f) % 1f
+    val sweep = (seconds / 2.15f) % 1f
+    val loadFraction = loadPercent.coerceIn(0f, 100f) / 100f
+    val heat = tempC?.let { ((it - 38f) / 20f).coerceIn(0f, 1f) } ?: 0f
+    val thermalTint = if (tempC != null && tempC >= 42f) {
+        lerp(palette.glow, Color(0xFFFF4C38), ((tempC - 42f) / 14f).coerceIn(0f, 1f))
+    } else palette.glow
 
     val wobbleRad = wobble * 2f * PI.toFloat()
     val idleTiltY = if (dragging) 0f else sin(wobbleRad) * 3.0f
@@ -220,7 +232,12 @@ fun ChipHero(
             .fillMaxWidth()
             .height(284.dp)
             .semantics {
-                contentDescription = "Interactive chip for ${soc.marketingName}. Drag to tilt the die."
+                contentDescription = buildString {
+                    append("Interactive chip for ${soc.marketingName}")
+                    if (loadPercent > 0f) append(", ${loadPercent.toInt()} percent CPU load")
+                    tempC?.let { append(", ${"%.1f".format(Locale.US, it)} degrees") }
+                    append(". Drag to tilt the die.")
+                }
             }
             .pointerInput(soc.marketingName) {
                 detectDragGestures(
@@ -258,7 +275,7 @@ fun ChipHero(
         val dy = totalX * 0.9.dp.toPx()
         val rot = totalY * 0.24f
         val pulse = 0.5f + 0.5f * sin(wobbleRad).toFloat()
-        val glowAlpha = (if (dark) 0.24f else 0.15f) + 0.07f * pulse
+        val glowAlpha = (if (dark) 0.24f else 0.15f) + 0.07f * pulse + 0.10f * loadFraction + 0.08f * heat
         val ink = if (dark) Color(0xFF1E0B04) else Color(0xFF2A1207)
 
         rotate(degrees = rot, pivot = center) {
@@ -277,8 +294,8 @@ fun ChipHero(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            palette.glow.copy(alpha = glowAlpha),
-                            palette.glow.copy(alpha = glowAlpha * 0.35f),
+                            thermalTint.copy(alpha = glowAlpha),
+                            thermalTint.copy(alpha = glowAlpha * 0.35f),
                             Color.Transparent,
                         ),
                         center = center,
@@ -288,16 +305,34 @@ fun ChipHero(
                     center = center,
                 )
 
+                // Heat waves radiate out once the SoC starts running warm.
+                if (heat > 0.04f) {
+                    for (k in 0..1) {
+                        val ringT = ((seconds * 0.24f) + k * 0.5f) % 1f
+                        drawCircle(
+                            color = thermalTint.copy(alpha = 0.24f * heat * (1f - ringT)),
+                            radius = side * (0.50f + ringT * 0.50f),
+                            center = center,
+                            style = Stroke(width = 1.6.dp.toPx() * (1f - ringT * 0.55f)),
+                        )
+                    }
+                }
+
                 // ── Orbiting sparks ──────────────────────────────────────────
-                for (i in 0 until 3) {
-                    val ang = (wobble + i / 3f) * 2f * PI.toFloat()
+                val sparkCount = if (loadFraction > 0.6f) 4 else 3
+                for (i in 0 until sparkCount) {
+                    val ang = (wobble + i / sparkCount.toFloat()) * 2f * PI.toFloat()
                     val rad = side * (0.73f + 0.055f * i)
                     val pos = Offset(
                         cx + cos(ang) * rad,
                         cy + sin(ang) * rad * 0.94f,
                     )
-                    drawCircle(color = palette.glow.copy(alpha = 0.22f), radius = 5.dp.toPx(), center = pos)
-                    drawCircle(color = palette.glow.copy(alpha = 0.85f), radius = 1.9.dp.toPx(), center = pos)
+                    drawCircle(
+                        color = thermalTint.copy(alpha = 0.22f + 0.12f * loadFraction),
+                        radius = (5.dp.toPx() + 2.dp.toPx() * loadFraction),
+                        center = pos,
+                    )
+                    drawCircle(color = thermalTint.copy(alpha = 0.9f), radius = 1.9.dp.toPx(), center = pos)
                 }
 
                 // ── Pins, traces & travelling light pulse ────────────────────
@@ -460,8 +495,8 @@ fun ChipHero(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            palette.glow.copy(alpha = 0.42f + 0.18f * pulse),
-                            palette.glow.copy(alpha = 0.10f),
+                            thermalTint.copy(alpha = 0.42f + 0.18f * pulse + 0.10f * loadFraction),
+                            thermalTint.copy(alpha = 0.10f),
                             Color.Transparent,
                         ),
                         center = dieCenter,
