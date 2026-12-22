@@ -35,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +54,8 @@ import dev.artin.silicon.data.GpuRuntime
 import dev.artin.silicon.data.HardwareInfo
 import dev.artin.silicon.data.MemoryStats
 import dev.artin.silicon.data.StorageInfo
+import dev.artin.silicon.ui.components.ActionButton
+import dev.artin.silicon.ui.components.ButtonTone
 import dev.artin.silicon.ui.components.CardHeader
 import dev.artin.silicon.ui.components.ChipHero
 import dev.artin.silicon.ui.components.IconBadge
@@ -74,10 +78,12 @@ import kotlin.math.roundToInt
 @Composable
 fun HardwareScreen(
     state: MonitorUiState,
+    onReplayTour: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hw = state.hardware
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val haptics = LocalHapticFeedback.current
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -170,13 +176,29 @@ fun HardwareScreen(
                 )
             }
             item(key = "footnote") {
-                Text(
-                    text = "Specifications are read from Android system APIs, sysfs and /proc on this device. Anything the kernel or OEM hides is shown as — rather than guessed.",
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = Space.xl, vertical = Space.sm),
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Space.xl, vertical = Space.sm),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "Specifications are read from Android system APIs, sysfs and /proc on this device. Anything the kernel or OEM hides is shown as — rather than guessed.",
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(Space.md))
+                    ActionButton(
+                        text = "Replay the tour",
+                        icon = SiIcons.Sparkles,
+                        tone = ButtonTone.GHOST,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onReplayTour()
+                        },
+                    )
+                }
             }
         }
     }

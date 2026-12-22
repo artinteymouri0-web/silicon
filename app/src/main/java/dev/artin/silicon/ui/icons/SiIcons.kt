@@ -38,6 +38,7 @@ object SiIcons {
     val Activity: ImageVector by lazy { si("Activity", "M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2") }
     val ArrowDownWideNarrow: ImageVector by lazy { si("ArrowDownWideNarrow", "m3 16 4 4 4-4", "M7 20V4", "M11 4h10", "M11 8h7", "M11 12h4") }
     val ArrowDown: ImageVector by lazy { si("ArrowDown", "M12 5v14", "m19 12-7 7-7-7") }
+    val ArrowRight: ImageVector by lazy { si("ArrowRight", "M5 12h14", "m12 5 7 7-7 7") }
     val ArrowUpNarrowWide: ImageVector by lazy { si("ArrowUpNarrowWide", "m3 8 4-4 4 4", "M7 4v16", "M11 12h4", "M11 16h7", "M11 20h10") }
     val ArrowUp: ImageVector by lazy { si("ArrowUp", "m5 12 7-7 7 7", "M12 19V5") }
     val BatteryCharging: ImageVector by lazy { si("BatteryCharging", "M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2", "M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1", "m11 7-3 5h4l-3 5", "M 22 11 L 22 13") }
@@ -81,10 +82,12 @@ object SiIcons {
     val Skull: ImageVector by lazy { si("Skull", "m12.5 17-.5-1-.5 1h1z", "M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z", "M 14 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 Z", "M 8 12 a 1 1 0 1 0 2 0 a 1 1 0 1 0 -2 0 Z") }
     val SlidersHorizontal: ImageVector by lazy { si("SlidersHorizontal", "M 21 4 L 14 4", "M 10 4 L 3 4", "M 21 12 L 12 12", "M 8 12 L 3 12", "M 21 20 L 16 20", "M 12 20 L 3 20", "M 14 2 L 14 6", "M 8 10 L 8 14", "M 16 18 L 16 22") }
     val Snowflake: ImageVector by lazy { si("Snowflake", "m10 20-1.25-2.5L6 18", "M10 4 8.75 6.5 6 6", "m14 20 1.25-2.5L18 18", "m14 4 1.25 2.5L18 6", "m17 21-3-6h-4", "m17 3-3 6 1.5 3", "M2 12h6.5L10 9", "m20 10-1.5 2 1.5 2", "M22 12h-6.5L14 15", "m4 10 1.5 2L4 14", "m7 21 3-6-1.5-3", "m7 3 3 6h4") }
+    val Sparkles: ImageVector by lazy { si("Sparkles", "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z", "M20 3v4", "M22 5h-4", "M4 17v2", "M5 18H3") }
     val Terminal: ImageVector by lazy { si("Terminal", "M 4 17 L 10 11 L 4 5", "M 12 19 L 20 19") }
     val Thermometer: ImageVector by lazy { si("Thermometer", "M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z") }
     val Timer: ImageVector by lazy { si("Timer", "M 10 2 L 14 2", "M 12 14 L 15 11", "M 4 14 a 8 8 0 1 0 16 0 a 8 8 0 1 0 -16 0 Z") }
     val TriangleAlert: ImageVector by lazy { si("TriangleAlert", "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01") }
+    val WifiOff: ImageVector by lazy { si("WifiOff", "M12 20h.01", "M8.5 16.429a5 5 0 0 1 7 0", "M5 12.859a10 10 0 0 1 5.17-2.69", "M19 12.859a10 10 0 0 0-2.007-1.523", "M2 8.82a15 15 0 0 1 4.177-2.643", "M22 8.82a15 15 0 0 0-11.288-3.764", "m2 2 20 20") }
     val Wifi: ImageVector by lazy { si("Wifi", "M12 20h.01", "M2 8.82a15 15 0 0 1 20 0", "M5 12.859a10 10 0 0 1 14 0", "M8.5 16.429a5 5 0 0 1 7 0") }
     val Wind: ImageVector by lazy { si("Wind", "M12.8 19.6A2 2 0 1 0 14 16H2", "M17.5 8a2.5 2.5 0 1 1 2 4H2", "M9.8 4.4A2 2 0 1 1 11 8H2") }
     val X: ImageVector by lazy { si("X", "M18 6 6 18", "m6 6 12 12") }
