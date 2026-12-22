@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
+import android.net.wifi.ScanResult
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -80,11 +81,11 @@ internal class NetworkReader(private val context: Context) {
             val speed = info.linkSpeed.takeIf { it > 0 }
             val standard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 when (info.wifiStandard) {
-                    WifiInfo.WIFI_STANDARD_11BE -> "Wi-Fi 7"
-                    WifiInfo.WIFI_STANDARD_11AX -> "Wi-Fi 6"
-                    WifiInfo.WIFI_STANDARD_11AC -> "Wi-Fi 5"
-                    WifiInfo.WIFI_STANDARD_11N -> "Wi-Fi 4"
-                    WifiInfo.WIFI_STANDARD_LEGACY -> "Wi-Fi"
+                    ScanResult.WIFI_STANDARD_11BE -> "Wi-Fi 7"
+                    ScanResult.WIFI_STANDARD_11AX -> "Wi-Fi 6"
+                    ScanResult.WIFI_STANDARD_11AC -> "Wi-Fi 5"
+                    ScanResult.WIFI_STANDARD_11N -> "Wi-Fi 4"
+                    ScanResult.WIFI_STANDARD_LEGACY -> "Wi-Fi"
                     else -> null
                 }
             } else null

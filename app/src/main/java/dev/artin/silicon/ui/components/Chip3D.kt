@@ -65,9 +65,9 @@ data class ChipPalette(
     val glow: Color,
     val pin: Color,
     val pinDim: Color,
-    val packageTop: Color,
-    val packageMid: Color,
-    val packageBottom: Color,
+    val packageTop: Color = PackageTop,
+    val packageMid: Color = PackageMid,
+    val packageBottom: Color = PackageBottom,
 )
 
 private val PackageTop = Color(0xFF2C3646)

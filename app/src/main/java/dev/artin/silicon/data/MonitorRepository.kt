@@ -4,7 +4,7 @@ import android.app.Application
 import android.os.SystemClock
 import dev.artin.silicon.core.AccessMode
 
-internal class MonitorRepository(app: Application) {
+internal class MonitorRepository(private val app: Application) {
 
     private val cpuReader = CpuReader()
     private val memoryReader = MemoryReader(app)

@@ -54,7 +54,7 @@ internal class BatteryReader(private val context: Context) {
 
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
         val propCurrentUa = runCatching { bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) }.getOrNull()
-        val extraCurrentUa = intent?.getIntExtra(BatteryManager.EXTRA_CURRENT_NOW, Int.MIN_VALUE) ?: Int.MIN_VALUE
+        val extraCurrentUa = intent?.getIntExtra("current_now", Int.MIN_VALUE) ?: Int.MIN_VALUE
         val currentUa = when {
             propCurrentUa != null && propCurrentUa != Int.MIN_VALUE && propCurrentUa != 0 -> propCurrentUa
             extraCurrentUa != Int.MIN_VALUE && extraCurrentUa != 0 -> extraCurrentUa
