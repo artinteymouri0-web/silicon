@@ -10,7 +10,7 @@ class ThermalReaderTest {
 
     @Test
     fun normalize_milliCelsius() {
-        assertEquals(45_000f, ThermalReader.normalize(45_000f)!!, 0.001f)
+        assertEquals(45f, ThermalReader.normalize(45_000f)!!, 0.001f)
         assertEquals(36.5f, ThermalReader.normalize(36_500f)!!, 0.001f)
     }
 

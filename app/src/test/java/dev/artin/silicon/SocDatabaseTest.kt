@@ -62,7 +62,8 @@ class SocDatabaseTest {
         assertEquals(SocBrand.SNAPDRAGON, soc.brand)
         assertEquals("Adreno 732", soc.gpuName)
         assertNull(soc.nodeNm)
-        assertEquals("pineapple", soc.socModel)
+        // No ro.soc.model was supplied, so the id stays empty rather than being invented.
+        assertEquals("—", soc.socModel)
     }
 
     @Test
