@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -81,13 +82,13 @@ import dev.artin.silicon.ui.components.ActionButton
 import dev.artin.silicon.ui.components.ButtonTone
 import dev.artin.silicon.ui.components.EmptyState
 import dev.artin.silicon.ui.components.IconActionButton
-import dev.artin.silicon.ui.components.IconBadge
 import dev.artin.silicon.ui.components.Overline
 import dev.artin.silicon.ui.components.Panel
 import dev.artin.silicon.ui.components.Pill
 import dev.artin.silicon.ui.components.ShimmerBox
 import dev.artin.silicon.ui.components.InfoRow
-import dev.artin.silicon.ui.components.TileBox
+import dev.artin.silicon.ui.components.DataPoint
+import dev.artin.silicon.ui.components.DataStrip
 import dev.artin.silicon.ui.components.UsageBar
 import dev.artin.silicon.ui.icons.SiIcons
 import dev.artin.silicon.ui.theme.DataText
@@ -459,14 +460,11 @@ private fun LimitedBanner(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val tint = Metric.colors.warning
     Panel(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(Space.md),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            IconBadge(icon = SiIcons.Lock, tint = tint, size = 34.dp, iconSize = 16.dp)
-            Spacer(Modifier.width(Space.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (shizukuRunning) "Shizuku is running" else "Limited visibility",
@@ -953,14 +951,11 @@ private fun ProcessDetailSheet(
 @Composable
 private fun ProcessDetailPlaceholder(modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val m = Metric.colors
     Column(
         modifier = modifier.padding(Space.lg),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        IconBadge(icon = SiIcons.Layers, tint = m.gpu, size = 54.dp, iconSize = 24.dp)
-        Spacer(Modifier.height(Space.md))
         Text(
             text = "Pick a process",
             style = MaterialTheme.typography.titleMedium,
@@ -1050,56 +1045,50 @@ private fun ProcessDetailBody(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OwnerTag(item.owner)
-            Pill(text = "PID ${item.pid}", tint = scheme.onSurfaceVariant)
-            Pill(text = item.state, tint = m.gpu)
+            Text(
+                text = "PID ${item.pid}  ·  ${item.state}",
+                style = DataText.tiny,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
         }
 
         Spacer(Modifier.height(Space.lg))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            SheetStat(
-                label = "Memory",
-                value = Fmt.bytes(item.rssBytes),
-                modifier = Modifier.weight(1f),
-            )
-            SheetStat(
-                label = "CPU now",
-                value = Fmt.percent(item.cpuPercent, 1),
-                valueColor = loadColor(item.cpuPercent),
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(Space.sm))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            SheetStat(
-                label = "Threads",
-                value = item.threads.toString(),
-                modifier = Modifier.weight(1f),
-            )
-            SheetStat(
-                label = "User ID",
-                value = item.uid.toString(),
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(Space.sm))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            SheetStat(
-                label = "CPU time",
-                value = Fmt.cpuTime(item.cpuTimeMs),
-                modifier = Modifier.weight(1f),
-            )
-            SheetStat(
-                label = "Started",
-                value = item.startedAtMs?.let {
-                    DateUtils.getRelativeTimeSpanString(
-                        it,
-                        System.currentTimeMillis(),
-                        DateUtils.MINUTE_IN_MILLIS,
-                    ).toString()
-                } ?: "—",
-                modifier = Modifier.weight(1f),
-            )
-        }
+        DataStrip(
+            points = listOf(
+                DataPoint("Memory", Fmt.bytes(item.rssBytes)),
+                DataPoint(
+                    label = "CPU now",
+                    value = Fmt.percent(item.cpuPercent, 1),
+                    valueColor = loadColor(item.cpuPercent),
+                ),
+            ),
+        )
+        Spacer(Modifier.height(Space.md))
+        DataStrip(
+            points = listOf(
+                DataPoint("Threads", item.threads.toString()),
+                DataPoint("User ID", item.uid.toString()),
+            ),
+        )
+        Spacer(Modifier.height(Space.md))
+        DataStrip(
+            points = listOf(
+                DataPoint("CPU time", Fmt.cpuTime(item.cpuTimeMs)),
+                DataPoint(
+                    "Started",
+                    item.startedAtMs?.let {
+                        DateUtils.getRelativeTimeSpanString(
+                            it,
+                            System.currentTimeMillis(),
+                            DateUtils.MINUTE_IN_MILLIS,
+                        ).toString()
+                    } ?: "—",
+                ),
+            ),
+        )
 
         Spacer(Modifier.height(Space.lg))
         Row(
@@ -1131,23 +1120,24 @@ private fun ProcessDetailBody(
 
         if (item.protected) {
             Spacer(Modifier.height(Space.lg))
-            TileBox(tint = m.warning, modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(
-                        imageVector = SiIcons.Lock,
-                        contentDescription = null,
-                        tint = m.warning,
-                        modifier = Modifier
-                            .padding(top = 1.dp)
-                            .size(14.dp),
-                    )
-                    Spacer(Modifier.width(Space.sm))
-                    Text(
-                        text = "This is a core system process. Stopping it can destabilise the device, so Silicon keeps it locked.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .fillMaxHeight()
+                        .background(m.warning, RoundedCornerShape(2.dp)),
+                )
+                Spacer(Modifier.width(Space.sm))
+                Text(
+                    text = "This is a core system process. Stopping it can destabilise the device, so Silicon keeps it locked.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
             }
         } else if (accessMode == AccessMode.LIMITED) {
             Spacer(Modifier.height(Space.lg))
@@ -1239,18 +1229,14 @@ private fun ProcessExtrasSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(scheme.surfaceContainerHigh.copy(alpha = 0.5f))
-                        .padding(horizontal = Space.md, vertical = 9.dp),
+                        .height(IntrinsicSize.Min),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    Icon(
-                        imageVector = SiIcons.Info,
-                        contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
+                    Box(
                         modifier = Modifier
-                            .padding(top = 1.dp)
-                            .size(14.dp),
+                            .width(2.dp)
+                            .fillMaxHeight()
+                            .background(scheme.outline.copy(alpha = 0.7f), RoundedCornerShape(2.dp)),
                     )
                     Spacer(Modifier.width(Space.sm))
                     Text(
@@ -1264,29 +1250,35 @@ private fun ProcessExtrasSection(
                 if (extras.note != null) Spacer(Modifier.height(Space.sm))
                 Overline("Services", color = m.gpu)
                 Spacer(Modifier.height(5.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column {
                     extras.services.take(8).forEach { service ->
-                        TileBox(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(horizontal = Space.md, vertical = 8.dp),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = SiIcons.Layers2,
-                                    contentDescription = null,
-                                    tint = m.gpu,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    text = service,
-                                    style = DataText.tiny,
-                                    color = scheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            Icon(
+                                imageVector = SiIcons.Layers2,
+                                contentDescription = null,
+                                tint = scheme.onSurfaceVariant,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = service,
+                                style = DataText.tiny,
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(scheme.outlineVariant.copy(alpha = 0.4f)),
+                        )
                     }
                 }
             }
@@ -1294,29 +1286,35 @@ private fun ProcessExtrasSection(
                 Spacer(Modifier.height(Space.sm))
                 Overline("Wake locks", color = m.thermal)
                 Spacer(Modifier.height(5.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column {
                     extras.wakelocks.take(6).forEach { lock ->
-                        TileBox(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(horizontal = Space.md, vertical = 8.dp),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = SiIcons.Zap,
-                                    contentDescription = null,
-                                    tint = m.thermal,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    text = lock,
-                                    style = DataText.tiny,
-                                    color = scheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            Icon(
+                                imageVector = SiIcons.Zap,
+                                contentDescription = null,
+                                tint = scheme.onSurfaceVariant,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = lock,
+                                style = DataText.tiny,
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(scheme.outlineVariant.copy(alpha = 0.4f)),
+                        )
                     }
                 }
             }
@@ -1328,35 +1326,6 @@ private fun ProcessExtrasSection(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SheetStat(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface,
-) {
-    TileBox(modifier = modifier, contentPadding = PaddingValues(horizontal = Space.md, vertical = 10.dp)) {
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
-                letterSpacing = 1.1.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = value,
-            style = DataText.medium,
-            color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -1373,15 +1342,6 @@ private fun KillConfirmDialog(
         titleContentColor = scheme.onSurface,
         textContentColor = scheme.onSurfaceVariant,
         shape = RoundedCornerShape(26.dp),
-        icon = {
-            IconBadge(
-                icon = SiIcons.TriangleAlert,
-                tint = Metric.colors.danger,
-                size = 46.dp,
-                iconSize = 22.dp,
-                circle = true,
-            )
-        },
         title = {
             Text(
                 text = "Stop ${item.label}?",

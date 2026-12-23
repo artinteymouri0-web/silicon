@@ -57,19 +57,18 @@ fun MetricGauge(
             val start = 135f
             val full = 270f
 
-            // Tick ring around the track.
+            // Fine tick ring around the track.
             for (i in 0..44) {
                 val a = Math.toRadians((start + full * i / 44f).toDouble())
                 val dir = Offset(cos(a).toFloat(), sin(a).toFloat())
                 val major = i % 4 == 0
-                val outer = c + dir * (r + stroke / 2f + 9.dp.toPx())
-                val inner = outer - dir * (if (major) 6.dp.toPx() else 3.dp.toPx())
+                val outer = c + dir * (r + stroke / 2f + 8.dp.toPx())
+                val inner = outer - dir * (if (major) 5.dp.toPx() else 2.5.dp.toPx())
                 drawLine(
-                    color = tick.copy(alpha = if (major) 0.55f else 0.30f),
+                    color = tick.copy(alpha = if (major) 0.5f else 0.25f),
                     start = inner,
                     end = outer,
-                    strokeWidth = if (major) 1.6.dp.toPx() else 1.dp.toPx(),
-                    cap = StrokeCap.Round,
+                    strokeWidth = if (major) 1.4.dp.toPx() else 1.dp.toPx(),
                 )
             }
 
@@ -86,24 +85,8 @@ fun MetricGauge(
 
             if (animated > 0.005f) {
                 val sweep = full * animated
-                val brush = Brush.sweepGradient(
-                    colors = listOf(color, bright, color, bright, color),
-                    center = c,
-                )
-                // Soft outer glow.
                 drawArc(
-                    brush = brush,
-                    startAngle = start,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    alpha = 0.20f,
-                    style = Stroke(width = stroke * 2.2f, cap = StrokeCap.Round),
-                )
-                // Crisp progress arc.
-                drawArc(
-                    brush = brush,
+                    color = color,
                     startAngle = start,
                     sweepAngle = sweep,
                     useCenter = false,
@@ -111,14 +94,14 @@ fun MetricGauge(
                     size = arcSize,
                     style = Stroke(width = stroke, cap = StrokeCap.Round),
                 )
-                // Head spark.
+                // Small index dot at the tip of the sweep.
                 val endRad = Math.toRadians((start + sweep).toDouble())
                 val head = Offset(
                     c.x + cos(endRad).toFloat() * r,
                     c.y + sin(endRad).toFloat() * r,
                 )
-                drawCircle(color = bright.copy(alpha = 0.25f), radius = stroke * 1.2f, center = head)
-                drawCircle(color = bright, radius = stroke * 0.38f, center = head)
+                drawCircle(color = MaterialTheme.colorScheme.surface, radius = stroke * 0.34f, center = head)
+                drawCircle(color = color, radius = stroke * 0.20f, center = head)
             }
         }
         content()

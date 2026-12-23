@@ -92,41 +92,14 @@ object ShareExport {
         val mono = typeface(context, R.font.jetbrains_mono_medium, Typeface.MONOSPACE)
         val regular = typeface(context, R.font.inter_regular, Typeface.DEFAULT)
 
-        // Background + warm aurora.
+        // Flat obsidian canvas with a single hairline frame.
         canvas.drawColor(Color.parseColor("#070A0F"))
-        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                880f, 80f, 780f,
-                intArrayOf(Color.parseColor("#4A2113"), Color.parseColor("#1B1210"), Color.TRANSPARENT),
-                floatArrayOf(0f, 0.45f, 1f),
-                Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawRect(0f, 0f, CARD_W.toFloat(), CARD_H.toFloat(), glow)
-        val cool = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                80f, 1320f, 620f,
-                intArrayOf(Color.parseColor("#0F2B33"), Color.TRANSPARENT),
-                floatArrayOf(0f, 1f),
-                Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawRect(0f, 0f, CARD_W.toFloat(), CARD_H.toFloat(), cool)
-        val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#10FFFFFF")
-            strokeWidth = 1.5f
-        }
-        var gy = 120f
-        while (gy < CARD_H) {
-            canvas.drawLine(48f, gy, CARD_W - 48f, gy, grid)
-            gy += 96f
-        }
         val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 2.5f
-            color = Color.parseColor("#33455C")
+            strokeWidth = 2f
+            color = Color.parseColor("#1E2A38")
         }
-        canvas.drawRoundRect(RectF(30f, 30f, CARD_W - 30f, CARD_H - 30f), 56f, 56f, frame)
+        canvas.drawRoundRect(RectF(30f, 30f, CARD_W - 30f, CARD_H - 30f), 44f, 44f, frame)
 
         fun text(
             value: String,
@@ -181,28 +154,21 @@ object ShareExport {
         val onDark = Color.parseColor("#F1F4F8")
         val muted = Color.parseColor("#97A4B7")
         val dim = Color.parseColor("#6C7B90")
-        canvas.drawCircle(92f, 98f, 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = copper })
-        text("SILICON", 118f, 110f, 38f, onDark, title, 0.16f)
+        canvas.drawRoundRect(
+            RectF(80f, 80f, 104f, 104f),
+            7f,
+            7f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = copper },
+        )
+        text("SILICON", 120f, 110f, 38f, onDark, title, 0.16f)
         text("DEVICE SPEC CARD", CARD_W - 84f, 108f, 22f, muted, mono, 0.14f, Paint.Align.RIGHT)
 
-        // Hero tile.
-        val tile = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                84f, 170f, 284f, 370f,
-                Color.parseColor("#FFA36E"), Color.parseColor("#D95B26"),
-                Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawRoundRect(RectF(84f, 170f, 284f, 370f), 46f, 46f, tile)
-        val tileStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2f
-            color = Color.parseColor("#55FFE1D0")
-        }
-        canvas.drawRoundRect(RectF(84f, 170f, 284f, 370f), 46f, 46f, tileStroke)
+        // Flat copper die tile.
+        val tile = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = copper }
+        canvas.drawRoundRect(RectF(84f, 170f, 284f, 370f), 34f, 34f, tile)
         // Stylized die + pins.
         val pinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#CC42140A")
+            color = Color.parseColor("#CC2A1108")
             strokeWidth = 7f
             strokeCap = Paint.Cap.ROUND
         }
@@ -291,34 +257,15 @@ object ShareExport {
             fitText(value, x, y + 38f, cellW, 31f, 20f, onDark, medium)
         }
 
-        // Pills.
-        val pills = buildList {
+        // Flat metadata line.
+        val metaLine = buildList {
             add(hw.soc.vendor)
             hw.soc.nodeNm?.let { add("$it nm") }
             hw.soc.year?.let { add(it.toString()) }
             add(hw.soc.socModel)
             if (hw.is64Bit) add("64-bit")
-        }
-        var px = 84f
-        val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#162131") }
-        val pillStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2f
-            color = Color.parseColor("#2E4058")
-        }
-        val pillText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 24f
-            typeface = mono
-            color = Color.parseColor("#D5DFED")
-        }
-        for (pill in pills) {
-            val w = pillText.measureText(pill) + 44f
-            if (px + w > CARD_W - 84f) break
-            canvas.drawRoundRect(RectF(px, 1156f, px + w, 1214f), 29f, 29f, pillPaint)
-            canvas.drawRoundRect(RectF(px, 1156f, px + w, 1214f), 29f, 29f, pillStroke)
-            canvas.drawText(pill, px + 22f, 1192f, pillText)
-            px += w + 14f
-        }
+        }.joinToString("  ·  ")
+        fitText(metaLine, 84f, 1190f, CARD_W - 168f, 24f, 17f, muted, mono)
 
         // Footer.
         text("Measured on-device · offline & privacy-first", 84f, 1274f, 23f, dim, regular)

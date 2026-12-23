@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -44,14 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.artin.silicon.ui.icons.SiIcons
-import dev.artin.silicon.ui.theme.Card
-import dev.artin.silicon.ui.theme.CardRaised
 import dev.artin.silicon.ui.theme.DataText
-import dev.artin.silicon.ui.theme.Graphite
-import dev.artin.silicon.ui.theme.GraphiteRaised
-import dev.artin.silicon.ui.theme.Hairline
-import dev.artin.silicon.ui.theme.Line
-import dev.artin.silicon.ui.theme.LineSoft
 import dev.artin.silicon.ui.theme.Space
 import dev.artin.silicon.ui.theme.isDarkUi
 
@@ -63,14 +55,11 @@ fun Panel(
     contentPadding: PaddingValues = PaddingValues(Space.lg),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val dark = isDarkUi()
-    val shape = RoundedCornerShape(26.dp)
-    val fill = if (dark) {
-        Brush.verticalGradient(listOf(GraphiteRaised, Graphite))
-    } else {
-        Brush.verticalGradient(listOf(CardRaised, Card))
-    }
-    val border = if (dark) Hairline.copy(alpha = 0.55f) else LineSoft
+    val shape = RoundedCornerShape(22.dp)
+    val fill = if (dark) scheme.surfaceContainer else scheme.surfaceContainerLowest
+    val border = if (dark) scheme.outline.copy(alpha = 0.42f) else scheme.outlineVariant
     val base = Modifier
         .clip(shape)
         .background(fill)
@@ -92,9 +81,9 @@ fun TileBox(
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkUi()
-    val shape = RoundedCornerShape(16.dp)
-    val bg = if (dark) scheme.surfaceContainerHigh.copy(alpha = 0.62f) else scheme.surfaceContainerLowest.copy(alpha = 0.9f)
-    val border = tint?.copy(alpha = 0.22f) ?: if (dark) scheme.outlineVariant.copy(alpha = 0.9f) else scheme.outline.copy(alpha = 0.55f)
+    val shape = RoundedCornerShape(12.dp)
+    val bg = if (dark) scheme.surfaceContainerHigh.copy(alpha = 0.36f) else scheme.surfaceContainer.copy(alpha = 0.72f)
+    val border = tint?.copy(alpha = 0.20f) ?: if (dark) scheme.outlineVariant.copy(alpha = 0.75f) else scheme.outlineVariant.copy(alpha = 0.9f)
     Column(
         modifier = modifier
             .clip(shape)
@@ -116,10 +105,10 @@ fun Overline(
         modifier = modifier,
         color = color,
         style = MaterialTheme.typography.titleSmall.copy(
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             lineHeight = 14.sp,
-            letterSpacing = 1.5.sp,
-            fontWeight = FontWeight.Medium,
+            letterSpacing = 1.2.sp,
+            fontWeight = FontWeight.SemiBold,
         ),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -143,6 +132,40 @@ fun CardHeader(
     }
 }
 
+/** Editorial section heading used across information cards. */
+@Composable
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    meta: String? = null,
+    metaColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (meta != null) {
+            Spacer(Modifier.width(Space.sm))
+            Text(
+                text = meta,
+                style = DataText.tiny,
+                color = metaColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @Composable
 fun IconBadge(
     icon: ImageVector,
@@ -152,13 +175,12 @@ fun IconBadge(
     iconSize: Dp = 18.dp,
     circle: Boolean = false,
 ) {
-    val shape = if (circle) CircleShape else RoundedCornerShape(34)
+    val shape = if (circle) CircleShape else RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(tint.copy(alpha = 0.14f))
-            .border(1.dp, tint.copy(alpha = 0.24f), shape),
+            .background(tint.copy(alpha = 0.10f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -179,14 +201,14 @@ fun Pill(
     container: Color = tint.copy(alpha = 0.12f),
     borderColor: Color? = null,
 ) {
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(8.dp)
     val border = if (borderColor != null) Modifier.border(1.dp, borderColor, shape) else Modifier
     Row(
         modifier = modifier
             .clip(shape)
             .background(container)
             .then(border)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -225,30 +247,26 @@ fun ActionButton(
     enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(14.dp)
     val (container, content) = when (tone) {
         ButtonTone.PRIMARY -> scheme.primary to scheme.onPrimary
         ButtonTone.DANGER -> scheme.error to scheme.onError
-        ButtonTone.TONAL -> scheme.surfaceContainerHighest to scheme.onSurface
+        ButtonTone.TONAL -> scheme.surfaceContainerHigh to scheme.onSurface
         ButtonTone.GHOST -> Color.Transparent to scheme.onSurfaceVariant
     }
     val alpha = if (enabled) 1f else 0.38f
     val bgModifier = when (tone) {
-        ButtonTone.GHOST -> Modifier.border(1.dp, scheme.outline.copy(alpha = 0.6f * alpha), shape)
-        ButtonTone.PRIMARY, ButtonTone.DANGER -> Modifier.background(
-            Brush.horizontalGradient(
-                listOf(container.copy(alpha = alpha), container.copy(alpha = alpha * 0.86f)),
-            ),
-        )
-        ButtonTone.TONAL -> Modifier.background(container.copy(alpha = alpha))
+        ButtonTone.GHOST -> Modifier.border(1.dp, scheme.outline.copy(alpha = 0.55f * alpha), shape)
+        ButtonTone.PRIMARY, ButtonTone.DANGER, ButtonTone.TONAL ->
+            Modifier.background(container.copy(alpha = alpha))
     }
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(shape)
             .then(bgModifier)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -314,57 +332,87 @@ fun IconActionButton(
     }
 }
 
+/** A single label/value readout used inside [DataStrip] or standalone. */
+data class DataPoint(
+    val label: String,
+    val value: String,
+    val unit: String? = null,
+    val valueColor: Color? = null,
+)
+
 @Composable
-fun StatTile(
+fun DataCell(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
     unit: String? = null,
-    icon: ImageVector? = null,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    valueColor: Color? = null,
 ) {
-    TileBox(modifier = modifier, contentPadding = PaddingValues(horizontal = Space.md, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(13.dp),
-                )
-                Spacer(Modifier.width(5.dp))
-            }
-            Text(
-                text = label.uppercase(),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
-                    letterSpacing = 1.1.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier = modifier) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
+                letterSpacing = 1.0.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Spacer(Modifier.height(5.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = value,
-                style = DataText.medium,
-                color = valueColor,
+                style = DataText.medium.copy(fontSize = 16.sp, lineHeight = 20.sp),
+                color = valueColor ?: scheme.onSurface,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (unit != null) {
                 Spacer(Modifier.width(3.dp))
                 Text(
                     text = unit,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 2.dp),
                     maxLines = 1,
                 )
             }
+        }
+    }
+}
+
+/** Horizontal strip of readouts separated by hairline rules. */
+@Composable
+fun DataStrip(
+    points: List<DataPoint>,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        points.forEachIndexed { index, point ->
+            if (index > 0) {
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = Space.sm)
+                        .width(1.dp)
+                        .height(30.dp)
+                        .background(scheme.outlineVariant.copy(alpha = 0.7f)),
+                )
+            }
+            DataCell(
+                label = point.label,
+                value = point.value,
+                unit = point.unit,
+                valueColor = point.valueColor,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -378,23 +426,35 @@ fun InfoRow(
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     mono: Boolean = true,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.weight(0.82f),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = value,
-            modifier = Modifier.weight(1.55f),
-            style = if (mono) DataText.small else MaterialTheme.typography.bodyMedium,
-            color = valueColor,
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 7.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Text(
+                text = label,
+                modifier = Modifier.weight(0.9f),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+                color = scheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(Space.md))
+            Text(
+                text = value,
+                modifier = Modifier.weight(1.5f),
+                style = if (mono) DataText.small.copy(fontSize = 12.5.sp, lineHeight = 18.sp)
+                else MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+                color = valueColor,
+                textAlign = TextAlign.End,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(scheme.outlineVariant.copy(alpha = 0.4f)),
         )
     }
 }

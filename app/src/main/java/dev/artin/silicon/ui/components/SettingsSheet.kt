@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -78,10 +79,9 @@ fun SettingsDialog(
                 contentPadding = PaddingValues(Space.lg),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(icon = SiIcons.SlidersHorizontal, tint = m.gpu, size = 40.dp, iconSize = 18.dp)
-                    Spacer(Modifier.width(Space.md))
                     Column(modifier = Modifier.weight(1f)) {
-                        Overline("Preferences", color = m.gpu)
+                        Overline("Preferences")
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = "Settings",
                             style = MaterialTheme.typography.headlineSmall.copy(
@@ -114,18 +114,20 @@ fun SettingsDialog(
                         val selected = prefs.themeMode == mode
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(if (selected) scheme.primary else scheme.surfaceContainerHigh.copy(alpha = 0.7f))
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) scheme.primary else scheme.surfaceContainerHigh.copy(alpha = 0.55f))
                                 .border(
                                     1.dp,
-                                    if (selected) Color.Transparent else scheme.outline.copy(alpha = 0.5f),
-                                    RoundedCornerShape(50),
+                                    if (selected) Color.Transparent else scheme.outlineVariant.copy(alpha = 0.85f),
+                                    RoundedCornerShape(10.dp),
                                 )
                                 .clickable(role = Role.RadioButton) {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     prefs.applyThemeMode(mode)
                                 }
-                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = mode.label,
@@ -175,38 +177,46 @@ fun SettingsDialog(
                 )
                 if (prefs.tempAlerts) {
                     Spacer(Modifier.height(Space.sm))
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(scheme.surfaceContainerHigh.copy(alpha = 0.55f))
-                            .border(1.dp, scheme.outline.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = Space.md, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(scheme.surfaceContainerHigh.copy(alpha = 0.30f))
+                            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = Space.md, vertical = Space.sm),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Alert threshold",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = scheme.onSurface,
+                                )
+                                Text(
+                                    text = "Notify once when peak temperature reaches this limit",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            }
                             Text(
-                                text = "Alert threshold",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                text = "${prefs.tempThresholdC}°",
+                                style = DataText.medium,
                                 color = scheme.onSurface,
                             )
-                            Text(
-                                text = "Notify once when the peak sensor reaches this temperature",
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
-                                color = scheme.onSurfaceVariant,
-                            )
                         }
-                        RoundStepButton("−", enabled = prefs.tempThresholdC > 40, description = "Lower alert threshold") {
-                            prefs.applyTempThreshold(prefs.tempThresholdC - 1)
-                        }
-                        Text(
-                            text = "${prefs.tempThresholdC}°",
-                            style = DataText.medium,
-                            color = scheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
-                        RoundStepButton("+", enabled = prefs.tempThresholdC < 65, description = "Raise alert threshold") {
-                            prefs.applyTempThreshold(prefs.tempThresholdC + 1)
+                        Spacer(Modifier.height(Space.xs))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RoundStepButton("−", enabled = prefs.tempThresholdC > 40, description = "Lower alert threshold") {
+                                prefs.applyTempThreshold(prefs.tempThresholdC - 1)
+                            }
+                            Spacer(Modifier.width(Space.sm))
+                            RoundStepButton("+", enabled = prefs.tempThresholdC < 65, description = "Raise alert threshold") {
+                                prefs.applyTempThreshold(prefs.tempThresholdC + 1)
+                            }
                         }
                     }
                 }
@@ -244,20 +254,22 @@ fun SettingsDialog(
                 )
 
                 Spacer(Modifier.height(Space.md))
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(scheme.tertiary.copy(alpha = 0.08f))
-                        .border(1.dp, scheme.tertiary.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = Space.md, vertical = 9.dp),
+                        .height(1.dp)
+                        .background(scheme.outlineVariant.copy(alpha = 0.5f)),
+                )
+                Spacer(Modifier.height(Space.sm))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = SiIcons.ShieldCheck,
                         contentDescription = null,
-                        tint = scheme.tertiary,
-                        modifier = Modifier.size(15.dp),
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp),
                     )
                     Spacer(Modifier.width(Space.sm))
                     Text(
@@ -286,13 +298,19 @@ private fun ToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }
             .padding(horizontal = 2.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBadge(icon = icon, tint = tint.copy(alpha = if (enabled) 1f else 0.4f), size = 36.dp, iconSize = 17.dp)
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint.copy(alpha = if (enabled) 0.9f else 0.4f),
+            modifier = Modifier.size(19.dp),
+        )
         Spacer(Modifier.width(Space.md))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -332,18 +350,18 @@ private fun RoundStepButton(
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(if (enabled) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerHigh.copy(alpha = 0.4f))
-            .border(1.dp, if (enabled) scheme.primary.copy(alpha = 0.4f) else scheme.outline.copy(alpha = 0.3f), CircleShape)
+            .size(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(scheme.surfaceContainerHigh.copy(alpha = 0.55f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.9f), RoundedCornerShape(12.dp))
             .semantics { contentDescription = description }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = if (enabled) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.4f),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.4f),
         )
     }
 }

@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,20 +75,19 @@ import dev.artin.silicon.data.Temperatures
 import dev.artin.silicon.data.ThermalInsights
 import dev.artin.silicon.ui.components.ActionButton
 import dev.artin.silicon.ui.components.ButtonTone
-import dev.artin.silicon.ui.components.CardHeader
 import dev.artin.silicon.ui.components.IconActionButton
-import dev.artin.silicon.ui.components.IconBadge
 import dev.artin.silicon.ui.components.InfoRow
 import dev.artin.silicon.ui.components.LegendItem
 import dev.artin.silicon.ui.components.MetricGauge
 import dev.artin.silicon.ui.components.Overline
 import dev.artin.silicon.ui.components.Panel
-import dev.artin.silicon.ui.components.Pill
+import dev.artin.silicon.ui.components.SectionHeader
 import dev.artin.silicon.ui.components.ScrollingSparkline
 import dev.artin.silicon.ui.components.SegmentedBar
 import dev.artin.silicon.ui.components.ShimmerBox
 import dev.artin.silicon.ui.components.Sparkline
-import dev.artin.silicon.ui.components.StatTile
+import dev.artin.silicon.ui.components.DataPoint
+import dev.artin.silicon.ui.components.DataStrip
 import dev.artin.silicon.ui.components.TileBox
 import dev.artin.silicon.ui.components.UsageBar
 import dev.artin.silicon.ui.icons.SiIcons
@@ -189,10 +190,11 @@ private fun LiveHeader(
             Spacer(Modifier.width(Space.sm))
             Overline("Silicon · Live telemetry")
             Spacer(Modifier.weight(1f))
-            Pill(
-                text = if (state.live) "Live · 1s" else "Paused",
-                icon = if (state.live) SiIcons.Activity else SiIcons.Pause,
-                tint = if (state.live) metrics.success else metrics.warning,
+            Text(
+                text = if (state.live) "LIVE · 1 s" else "PAUSED",
+                style = DataText.tiny,
+                color = if (state.live) metrics.success else metrics.warning,
+                maxLines = 1,
             )
         }
         Spacer(Modifier.height(Space.sm))
@@ -218,17 +220,17 @@ private fun LiveHeader(
                 contentDescription = "Appearance and alerts settings",
                 onClick = onOpenSettings,
                 tint = scheme.onSurfaceVariant,
-                container = scheme.surfaceContainerHigh.copy(alpha = 0.72f),
-                borderColor = scheme.outline.copy(alpha = 0.45f),
+                container = scheme.surfaceContainerHigh,
+                borderColor = scheme.outline.copy(alpha = 0.35f),
             )
             Spacer(Modifier.width(Space.sm))
             IconActionButton(
                 icon = if (state.live) SiIcons.Pause else SiIcons.Play,
                 contentDescription = if (state.live) "Pause live updates" else "Resume live updates",
                 onClick = onToggleLive,
-                tint = if (state.live) metrics.cpu else metrics.success,
-                container = if (state.live) metrics.cpu.copy(alpha = 0.12f) else metrics.success.copy(alpha = 0.12f),
-                borderColor = (if (state.live) metrics.cpu else metrics.success).copy(alpha = 0.3f),
+                tint = scheme.onSurface,
+                container = scheme.surfaceContainerHigh,
+                borderColor = scheme.outline.copy(alpha = 0.35f),
             )
         }
     }
@@ -286,23 +288,17 @@ private fun CpuHero(
     val avgLoad = if (history.cpu.isNotEmpty()) history.cpu.average().toFloat() else cpu.totalPercent
 
     Panel(contentPadding = PaddingValues(Space.lg)) {
-        CardHeader(
+        SectionHeader(
             title = "Processor",
-            trailing = {
-                Pill(
-                    text = if (cores.isEmpty()) "CPU" else "${cores.size} cores",
-                    icon = SiIcons.Cpu,
-                    tint = m.cpu,
-                )
-            },
+            meta = if (cores.isEmpty()) "CPU" else "${cores.size} cores",
         )
-        Spacer(Modifier.height(Space.sm))
+        Spacer(Modifier.height(Space.md))
 
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
-            val gaugeSize = (maxWidth - 128.dp).coerceIn(172.dp, 262.dp)
+            val gaugeSize = (maxWidth - 132.dp).coerceIn(172.dp, 254.dp)
             val flankWidth = ((maxWidth - gaugeSize) / 2f).coerceAtLeast(52.dp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -310,20 +306,19 @@ private fun CpuHero(
             ) {
                 FlankStat(
                     modifier = Modifier.width(flankWidth),
-                    icon = SiIcons.Thermometer,
-                    tint = tempColor(temp),
                     value = if (temp != null) Fmt.tempShort(temp, 1) else "—",
                     label = "Temp",
+                    valueColor = if (temp != null) tempColor(temp) else scheme.onSurfaceVariant,
                 )
                 MetricGauge(
                     percent = cpu.totalPercent,
                     color = primary,
                     bright = bright,
                     modifier = Modifier.size(gaugeSize),
-                    strokeWidth = 11.dp,
+                    strokeWidth = 9.dp,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Overline("CPU load", color = scheme.onSurfaceVariant.copy(alpha = 0.85f))
+                        Overline("CPU load", color = scheme.onSurfaceVariant)
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 text = cpu.totalPercent.roundToInt().toString(),
@@ -341,7 +336,7 @@ private fun CpuHero(
                                 modifier = Modifier.padding(start = 1.dp, bottom = if (gaugeSize < 205.dp) 4.dp else 6.dp),
                             )
                         }
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = cpu.loadAvg?.let { String.format(Locale.US, "load avg %.2f", it) }
                                 ?: (if (cores.isNotEmpty()) "${cores.size} cores" else "—"),
@@ -353,17 +348,16 @@ private fun CpuHero(
                 }
                 FlankStat(
                     modifier = Modifier.width(flankWidth),
-                    icon = SiIcons.Gauge,
-                    tint = primary,
                     value = Fmt.gigahertzValue(cpu.avgFreqMhz),
                     label = "Avg GHz",
+                    valueColor = scheme.onSurface,
                 )
             }
         }
 
         Spacer(Modifier.height(Space.md))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Overline("Utilisation · 60s window")
+            Overline("Utilisation · 60 s")
             Spacer(Modifier.weight(1f))
             Text(
                 text = "avg ${Fmt.percent(avgLoad)}",
@@ -371,43 +365,45 @@ private fun CpuHero(
                 color = scheme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.height(Space.sm))
+        Spacer(Modifier.height(Space.xs))
         Sparkline(
             values = history.cpu,
             color = m.cpu,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp),
+                .height(54.dp),
             maxValue = 100f,
             minValue = 0f,
+            fill = true,
         )
     }
 }
 
 @Composable
 private fun FlankStat(
-    icon: ImageVector,
-    tint: Color,
     value: String,
     label: String,
+    valueColor: Color,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        IconBadge(icon = icon, tint = tint, size = 34.dp, iconSize = 16.dp)
-        Spacer(Modifier.height(7.dp))
         Text(
             text = value,
-            style = DataText.small.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
+            style = DataText.medium.copy(fontSize = 15.sp, lineHeight = 19.sp),
+            color = valueColor,
             maxLines = 1,
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = label.uppercase(),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 0.8.sp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                letterSpacing = 1.0.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
@@ -430,15 +426,9 @@ private fun CoreActivityPanel(
     var selectedCore by remember { mutableStateOf<CoreReading?>(null) }
 
     Panel(contentPadding = PaddingValues(Space.lg)) {
-        CardHeader(
+        SectionHeader(
             title = "Core activity",
-            trailing = {
-                Text(
-                    text = if (topFreq > 0) "up to ${Fmt.freqLabel(topFreq)}" else "${cores.size} cores",
-                    style = DataText.tiny,
-                    color = scheme.onSurfaceVariant,
-                )
-            },
+            meta = if (topFreq > 0) "up to ${Fmt.freqLabel(topFreq)}" else "${cores.size} cores",
         )
         Spacer(Modifier.height(Space.md))
         if (cores.isEmpty()) {
@@ -449,26 +439,19 @@ private fun CoreActivityPanel(
             )
         } else {
             val groups = listOf(
-                Triple(CoreTier.PRIME, "Prime", m.cpu),
-                Triple(CoreTier.PERFORMANCE, "Performance", m.thermal),
-                Triple(CoreTier.EFFICIENCY, "Efficiency", m.storage),
-                Triple(CoreTier.UNKNOWN, "Cores", scheme.onSurfaceVariant),
-            ).mapNotNull { (tier, label, tint) ->
+                CoreTier.PRIME to "Prime",
+                CoreTier.PERFORMANCE to "Performance",
+                CoreTier.EFFICIENCY to "Efficiency",
+                CoreTier.UNKNOWN to "Cores",
+            ).mapNotNull { (tier, label) ->
                 val members = cores.filter { it.tier == tier }
-                if (members.isEmpty()) null else ClusterGroup(label, tint, members)
+                if (members.isEmpty()) null else ClusterGroup(label, members)
             }
             Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                 groups.forEach { group ->
                     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(group.tint),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Overline(group.label, color = group.tint)
+                            Overline(group.label)
                             Spacer(Modifier.weight(1f))
                             val maxFreq = group.members.maxOfOrNull { it.maxFreqMhz } ?: 0
                             Text(
@@ -511,7 +494,6 @@ private fun CoreActivityPanel(
 
 private data class ClusterGroup(
     val label: String,
-    val tint: Color,
     val members: List<CoreReading>,
 )
 
@@ -523,23 +505,16 @@ private fun CoreTile(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val m = Metric.colors
-    val tierColor = when (core.tier) {
-        CoreTier.PRIME -> m.cpu
-        CoreTier.PERFORMANCE -> m.thermal
-        CoreTier.EFFICIENCY -> m.storage
-        CoreTier.UNKNOWN -> scheme.onSurfaceVariant
-    }
     val offline = !core.online
     val usageColor = if (offline) scheme.onSurfaceVariant.copy(alpha = 0.6f) else loadColor(core.usagePercent)
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
             .clip(shape)
-            .background(scheme.surfaceContainerHigh.copy(alpha = if (selected) 0.9f else 0.62f))
+            .background(scheme.surfaceContainerHigh.copy(alpha = if (selected) 0.62f else 0.28f))
             .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) tierColor.copy(alpha = 0.75f) else scheme.outlineVariant.copy(alpha = 0.9f),
+                width = if (selected) 1.dp else 1.dp,
+                color = if (selected) scheme.primary.copy(alpha = 0.85f) else scheme.outlineVariant.copy(alpha = 0.65f),
                 shape = shape,
             )
             .semantics { role = Role.Button }
@@ -547,13 +522,6 @@ private fun CoreTile(
             .padding(horizontal = 9.dp, vertical = 9.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(if (offline) scheme.onSurfaceVariant.copy(alpha = 0.4f) else tierColor),
-            )
-            Spacer(Modifier.width(4.dp))
             Text(
                 text = "c${core.index}",
                 style = DataText.tiny,
@@ -564,21 +532,21 @@ private fun CoreTile(
             Text(
                 text = if (offline) "off" else "${core.usagePercent.roundToInt()}%",
                 style = DataText.tiny.copy(fontWeight = FontWeight.SemiBold),
-                color = usageColor,
+                color = if (offline) scheme.onSurfaceVariant else if (core.usagePercent >= 70f) usageColor else scheme.onSurface,
                 maxLines = 1,
             )
         }
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(8.dp))
         UsageBar(
             fraction = if (offline) 0f else core.usagePercent / 100f,
             color = usageColor,
-            height = 5.dp,
+            height = 4.dp,
         )
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = if (offline) "—" else "${Fmt.freqShort(core.freqMhz)}Hz",
             style = DataText.tiny.copy(fontSize = 10.5.sp),
-            color = scheme.onSurface.copy(alpha = 0.82f),
+            color = scheme.onSurfaceVariant,
             maxLines = 1,
         )
     }
@@ -590,19 +558,13 @@ private fun CoreDetailDialog(
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val m = Metric.colors
     val tierLabel = when (core.tier) {
         CoreTier.PRIME -> "Prime core"
         CoreTier.PERFORMANCE -> "Performance core"
         CoreTier.EFFICIENCY -> "Efficiency core"
         CoreTier.UNKNOWN -> "CPU core"
     }
-    val tint = when (core.tier) {
-        CoreTier.PRIME -> m.cpu
-        CoreTier.PERFORMANCE -> m.thermal
-        CoreTier.EFFICIENCY -> m.storage
-        CoreTier.UNKNOWN -> scheme.onSurfaceVariant
-    }
+    val activeTint = if (core.online) loadColor(core.usagePercent) else scheme.onSurfaceVariant
     val span = (core.maxFreqMhz - core.minFreqMhz).coerceAtLeast(1)
     val position = ((core.freqMhz - core.minFreqMhz).toFloat() / span).coerceIn(0f, 1f)
     Dialog(onDismissRequest = onDismiss) {
@@ -611,15 +573,14 @@ private fun CoreDetailDialog(
             contentPadding = PaddingValues(Space.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(icon = SiIcons.Cpu, tint = tint, size = 40.dp, iconSize = 19.dp)
-                Spacer(Modifier.width(Space.md))
                 Column(modifier = Modifier.weight(1f)) {
+                    Overline(tierLabel)
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = "Core ${core.index}",
                         style = MaterialTheme.typography.titleLarge,
                         color = scheme.onSurface,
                     )
-                    Overline(tierLabel, color = tint)
                 }
                 IconActionButton(
                     icon = SiIcons.X,
@@ -628,36 +589,39 @@ private fun CoreDetailDialog(
                     size = 40.dp,
                     iconSize = 16.dp,
                     tint = scheme.onSurfaceVariant,
+                    container = Color.Transparent,
+                    borderColor = Color.Transparent,
                 )
             }
             Spacer(Modifier.height(Space.md))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = if (core.online) Fmt.freqLabel(core.freqMhz) else "Offline",
                     style = DataText.large,
                     color = if (core.online) scheme.onSurface else scheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.weight(1f))
-                Pill(
+                Text(
                     text = if (core.online) "${core.usagePercent.roundToInt()}% load" else "Core offline",
-                    tint = if (core.online) loadColor(core.usagePercent) else scheme.onSurfaceVariant,
+                    style = DataText.tiny,
+                    color = activeTint,
                 )
             }
             Spacer(Modifier.height(Space.sm))
             UsageBar(
                 fraction = if (core.online) core.usagePercent / 100f else 0f,
-                color = if (core.online) loadColor(core.usagePercent) else scheme.onSurfaceVariant,
-                height = 8.dp,
+                color = activeTint,
+                height = 6.dp,
             )
-            Spacer(Modifier.height(Space.sm))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(Space.md))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Min", style = DataText.tiny, color = scheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))
                 Text("Current", style = DataText.tiny, color = scheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))
                 Text("Max", style = DataText.tiny, color = scheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(5.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(Fmt.freqLabel(core.minFreqMhz), style = DataText.small, color = scheme.onSurface)
                 Spacer(Modifier.weight(1f))
@@ -665,7 +629,7 @@ private fun CoreDetailDialog(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(tint.copy(alpha = 0.25f + 0.75f * position)),
+                        .background(activeTint.copy(alpha = 0.25f + 0.75f * position)),
                 )
                 Spacer(Modifier.weight(1f))
                 Text(Fmt.freqLabel(core.maxFreqMhz), style = DataText.small, color = scheme.onSurface)
@@ -677,7 +641,7 @@ private fun CoreDetailDialog(
             InfoRow("State", if (core.online) "Online" else "Offline")
             Spacer(Modifier.height(Space.md))
             ActionButton(
-                text = "Done",
+                text = "Close",
                 onClick = onDismiss,
                 tone = ButtonTone.TONAL,
                 modifier = Modifier.fillMaxWidth(),
@@ -695,14 +659,9 @@ private fun MemoryPanel(memory: MemoryStats) {
     val freeColor = scheme.onSurface.copy(alpha = 0.16f)
 
     Panel(contentPadding = PaddingValues(Space.lg)) {
-        CardHeader(
+        SectionHeader(
             title = "Memory",
-            trailing = {
-                Pill(
-                    text = "${Fmt.percent(memory.usedPercent)} used",
-                    tint = m.ram,
-                )
-            },
+            meta = "${Fmt.percent(memory.usedPercent)} used",
         )
         Spacer(Modifier.height(Space.sm))
         Row(verticalAlignment = Alignment.Bottom) {
@@ -726,7 +685,7 @@ private fun MemoryPanel(memory: MemoryStats) {
                 memory.cachedPercent to m.ramSoft,
                 memory.freePercent to freeColor,
             ),
-            height = 14.dp,
+            height = 10.dp,
         )
         Spacer(Modifier.height(Space.md))
         Row(
@@ -738,22 +697,23 @@ private fun MemoryPanel(memory: MemoryStats) {
             LegendItem(freeColor, "Free", Fmt.bytesShort(memory.freeBytes))
         }
         Spacer(Modifier.height(Space.md))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            StatTile(
-                label = "Available",
-                value = Fmt.bytesShort(memory.availableBytes),
-                icon = SiIcons.CircleCheck,
-                tint = m.ram,
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = "Swap used",
-                value = if (memory.swapTotalBytes > 0) Fmt.bytesShort(memory.swapUsedBytes) else "—",
-                icon = SiIcons.Layers,
-                tint = m.ramSoft,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(scheme.outlineVariant.copy(alpha = 0.5f)),
+        )
+        Spacer(Modifier.height(Space.md))
+        DataStrip(
+            points = listOf(
+                DataPoint("Available", Fmt.bytesShort(memory.availableBytes)),
+                DataPoint("Cached", Fmt.bytesShort(memory.cachedBytes)),
+                DataPoint(
+                    "Swap used",
+                    if (memory.swapTotalBytes > 0) Fmt.bytesShort(memory.swapUsedBytes) else "—",
+                ),
+            ),
+        )
     }
 }
 
@@ -768,22 +728,16 @@ private fun ThermalPanel(
     val m = Metric.colors
     val peak = temperatures.peakC ?: insights.peakC
     val tiles = listOf(
-        ThermalSensor("CPU", SiIcons.Cpu, temperatures.cpuC),
-        ThermalSensor("GPU", SiIcons.Zap, temperatures.gpuC),
-        ThermalSensor("Battery", SiIcons.Thermometer, temperatures.batteryC),
-        ThermalSensor("Skin", SiIcons.Flame, temperatures.skinC),
+        ThermalSensor("CPU", temperatures.cpuC),
+        ThermalSensor("GPU", temperatures.gpuC),
+        ThermalSensor("Battery", temperatures.batteryC),
+        ThermalSensor("Skin", temperatures.skinC),
     )
 
     Panel(contentPadding = PaddingValues(Space.lg)) {
-        CardHeader(
+        SectionHeader(
             title = "Thermal",
-            trailing = {
-                Pill(
-                    text = if (peak != null) "Peak ${Fmt.tempC(peak, 1)}" else "No sensors",
-                    icon = SiIcons.Flame,
-                    tint = tempColor(peak),
-                )
-            },
+            meta = if (peak != null) "Peak ${Fmt.tempC(peak, 1)}" else "No sensors",
         )
         if (peak != null) {
             Spacer(Modifier.height(Space.md))
@@ -799,17 +753,14 @@ private fun ThermalPanel(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(statusTint.copy(alpha = 0.09f))
-                    .border(1.dp, statusTint.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
-                    .padding(horizontal = Space.md, vertical = 9.dp),
+                    .height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = if (insights.throttled) SiIcons.TriangleAlert else SiIcons.Thermometer,
-                    contentDescription = null,
-                    tint = statusTint,
-                    modifier = Modifier.size(15.dp),
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .fillMaxHeight()
+                        .background(statusTint, RoundedCornerShape(2.dp)),
                 )
                 Spacer(Modifier.width(Space.sm))
                 Column(modifier = Modifier.weight(1f)) {
@@ -825,7 +776,7 @@ private fun ThermalPanel(
                         } else {
                             "No frequency capping detected"
                         },
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
                         color = scheme.onSurfaceVariant,
                     )
                 }
@@ -855,23 +806,44 @@ private fun ThermalPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
             ) {
-                temperatures.zones.forEach { zone ->
-                    val tint = tempColor(zone.tempC)
-                    Pill(
-                        text = "${cleanZoneName(zone.type)} · ${Fmt.tempShort(zone.tempC, 0)}",
-                        tint = tint,
-                        container = tint.copy(alpha = 0.11f),
-                        borderColor = tint.copy(alpha = 0.2f),
-                    )
+                temperatures.zones.forEachIndexed { index, zone ->
+                    if (index > 0) {
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(26.dp)
+                                .background(scheme.outlineVariant.copy(alpha = 0.6f))
+                                .align(Alignment.CenterVertically),
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = cleanZoneName(zone.type),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.5.sp,
+                                letterSpacing = 0.8.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = Fmt.tempShort(zone.tempC, 0),
+                            style = DataText.small,
+                            color = tempColor(zone.tempC),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-private data class ThermalSensor(val label: String, val icon: ImageVector, val tempC: Float?)
+private data class ThermalSensor(val label: String, val tempC: Float?)
 
 @Composable
 private fun ThermalTile(
@@ -882,22 +854,22 @@ private fun ThermalTile(
     val tint = tempColor(sensor.tempC)
     TileBox(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = sensor.icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(14.dp),
-            )
-            Spacer(Modifier.width(6.dp))
             Text(
                 text = sensor.label.uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 9.5.sp,
-                    letterSpacing = 1.1.sp,
+                    letterSpacing = 1.0.sp,
                     fontWeight = FontWeight.SemiBold,
                 ),
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(if (sensor.tempC != null) tint else scheme.outline),
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -911,7 +883,7 @@ private fun ThermalTile(
         UsageBar(
             fraction = ((sensor.tempC ?: 0f) / 72f).coerceIn(0f, 1f),
             color = tint,
-            height = 4.dp,
+            height = 3.dp,
         )
     }
 }
@@ -937,15 +909,9 @@ private fun BatteryPanel(
     val temp = battery.temperatureC
 
     Panel(contentPadding = PaddingValues(Space.lg)) {
-        CardHeader(
+        SectionHeader(
             title = "Battery",
-            trailing = {
-                Pill(
-                    text = battery.status,
-                    icon = if (battery.charging) SiIcons.Zap else SiIcons.BatteryMedium,
-                    tint = if (battery.charging) m.success else m.battery,
-                )
-            },
+            meta = battery.status,
         )
         Spacer(Modifier.height(Space.sm))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -986,68 +952,79 @@ private fun BatteryPanel(
         UsageBar(
             fraction = battery.levelPercent / 100f,
             color = levelColor,
-            height = 8.dp,
+            height = 6.dp,
         )
         Spacer(Modifier.height(Space.md))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            StatTile(
-                label = "Power draw",
-                value = signedCompact(battery.powerW, 2),
-                unit = "W",
-                icon = SiIcons.Zap,
-                tint = m.battery,
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = "Temperature",
-                value = if (temp != null) Fmt.trimFloat(temp, 1) else "—",
-                unit = if (temp != null) "°C" else null,
-                icon = SiIcons.Thermometer,
-                tint = tempColor(temp),
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(Space.sm))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            StatTile(
-                label = if (battery.charging) "Charge rate" else "Drain rate",
-                value = Fmt.percentPerHour(insights.percentPerHour),
-                icon = SiIcons.Activity,
-                tint = m.battery,
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = if (battery.charging) "Time to full" else "Time left",
-                value = Fmt.durationMinutes(
-                    if (battery.charging) insights.minutesToFull else insights.minutesRemaining,
+        DataStrip(
+            points = listOf(
+                DataPoint(
+                    if (battery.charging) "Charge rate" else "Drain rate",
+                    Fmt.percentPerHour(insights.percentPerHour),
                 ),
-                icon = SiIcons.Clock,
-                tint = m.success,
-                modifier = Modifier.weight(1f),
-            )
-        }
+                DataPoint("Power draw", signedCompact(battery.powerW, 2), unit = "W"),
+                DataPoint(
+                    "Temperature",
+                    if (temp != null) Fmt.trimFloat(temp, 1) else "—",
+                    unit = if (temp != null) "°C" else null,
+                    valueColor = tempColor(temp),
+                ),
+            ),
+        )
         Spacer(Modifier.height(Space.md))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            MiniStat(Modifier.weight(1f), "Current", Fmt.milliamps(battery.currentMa))
-            MiniStat(Modifier.weight(1f), "Voltage", Fmt.volts(battery.voltageV))
-            MiniStat(Modifier.weight(1f), "Chemistry", battery.technology, maxLines = 1)
-        }
+        DataStrip(
+            points = listOf(
+                DataPoint(
+                    if (battery.charging) "Time to full" else "Time left",
+                    Fmt.durationMinutes(
+                        if (battery.charging) insights.minutesToFull else insights.minutesRemaining,
+                    ),
+                ),
+                DataPoint("Current", Fmt.milliamps(battery.currentMa)),
+                DataPoint("Voltage", Fmt.volts(battery.voltageV)),
+            ),
+        )
+        Spacer(Modifier.height(Space.md))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(scheme.outlineVariant.copy(alpha = 0.5f)),
+        )
         Spacer(Modifier.height(Space.sm))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
+                text = "Chemistry · ${battery.technology}",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
                 text = "Health · ${battery.health}",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Plug · ${battery.plugType}",
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
             val counter = battery.chargeCounterMah
             Text(
-                text = if (counter != null) "Charge counter · $counter mAh" else battery.plugType,
-                style = DataText.tiny,
+                text = if (counter != null) "Charge counter · $counter mAh" else "Counter not exposed",
+                style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
+                maxLines = 1,
             )
         }
     }
@@ -1056,35 +1033,6 @@ private fun BatteryPanel(
 private fun signedCompact(value: Float, decimals: Int): String {
     val sign = if (value > 0f) "+" else if (value < 0f) "−" else ""
     return sign + String.format(Locale.US, "%.${decimals}f", abs(value))
-}
-
-@Composable
-private fun MiniStat(
-    modifier: Modifier = Modifier,
-    label: String,
-    value: String,
-    maxLines: Int = 1,
-) {
-    Column(modifier = modifier) {
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
-                letterSpacing = 1.1.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = value,
-            style = DataText.small,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 // ── Network ──────────────────────────────────────────────────────────────────
@@ -1103,24 +1051,11 @@ private fun NetworkPanel(
     val txHistory = fast.txHistory.ifEmpty { fallbackHistory.netTx }
     val scheme = MaterialTheme.colorScheme
     val m = Metric.colors
-    val transportIcon = when (network.transport) {
-        "Wi-Fi" -> SiIcons.Wifi
-        "Cellular" -> SiIcons.Activity
-        "Ethernet" -> SiIcons.Terminal
-        "Offline" -> SiIcons.CircleAlert
-        else -> SiIcons.Wifi
-    }
 
     Panel(contentPadding = PaddingValues(Space.lg)) {
-        CardHeader(
+        SectionHeader(
             title = "Network",
-            trailing = {
-                Pill(
-                    text = network.transport,
-                    icon = transportIcon,
-                    tint = if (network.transport == "Offline") scheme.onSurfaceVariant else m.netDown,
-                )
-            },
+            meta = network.transport,
         )
         Spacer(Modifier.height(Space.md))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
@@ -1151,59 +1086,22 @@ private fun NetworkPanel(
         }
         if (details.isNotEmpty()) {
             Spacer(Modifier.height(Space.md))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(Space.sm),
-            ) {
-                details.forEach { detail ->
-                    Pill(
-                        text = detail,
-                        tint = m.netDown,
-                        container = m.netDown.copy(alpha = 0.10f),
-                    )
-                }
-            }
-        }
-        if (network.ipAddress != null) {
-            Spacer(Modifier.height(Space.sm))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Wi-Fi IP",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = network.ipAddress,
-                    style = DataText.tiny,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
-        Spacer(Modifier.height(Space.md))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
             Text(
-                text = "Since boot",
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "↓ ${Fmt.bytes(network.totalRxBytes)}   ↑ ${Fmt.bytes(network.totalTxBytes)}",
+                text = details.joinToString("   ·   "),
                 style = DataText.tiny,
                 color = scheme.onSurfaceVariant,
-                maxLines = 1,
             )
         }
+        Spacer(Modifier.height(Space.sm))
+        InfoRow(
+            label = "Wi-Fi IP",
+            value = network.ipAddress ?: "Not available",
+        )
+        InfoRow(
+            label = "Since boot",
+            value = "↓ ${Fmt.bytes(network.totalRxBytes)}   ↑ ${Fmt.bytes(network.totalTxBytes)}",
+            mono = true,
+        )
     }
 }
 
@@ -1226,8 +1124,13 @@ private fun RateBlock(
     )
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(icon = icon, tint = tint, size = 30.dp, iconSize = 15.dp)
-            Spacer(Modifier.width(7.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(5.dp))
             Overline(label)
         }
         Spacer(Modifier.height(Space.sm))

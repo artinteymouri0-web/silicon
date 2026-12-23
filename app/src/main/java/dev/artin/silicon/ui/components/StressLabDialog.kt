@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -105,10 +108,9 @@ fun StressLabDialog(
             ) {
                 // Header
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(icon = SiIcons.FlaskConical, tint = m.thermal, size = 42.dp, iconSize = 20.dp)
-                    Spacer(Modifier.width(Space.md))
                     Column(modifier = Modifier.weight(1f)) {
-                        Overline("Stability lab", color = m.thermal)
+                        Overline("Stability lab")
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = "Stress test",
                             style = MaterialTheme.typography.headlineSmall.copy(
@@ -141,26 +143,23 @@ fun StressLabDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(warnTint.copy(alpha = 0.08f))
-                        .border(1.dp, warnTint.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-                        .padding(horizontal = Space.md, vertical = 9.dp),
+                        .height(IntrinsicSize.Min),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = if (state.running) SiIcons.Flame else SiIcons.TriangleAlert,
-                        contentDescription = null,
-                        tint = warnTint,
-                        modifier = Modifier.size(16.dp),
+                    Box(
+                        modifier = Modifier
+                            .width(2.dp)
+                            .fillMaxHeight()
+                            .background(warnTint, RoundedCornerShape(2.dp)),
                     )
                     Spacer(Modifier.width(Space.sm))
                     Text(
                         text = if (state.running) {
-                            "Running · ${remaining}s left · phone will warm up"
+                            "Running · ${remaining}s left · the phone will warm up"
                         } else {
                             "This heats the phone and may throttle it. Keep it ventilated and stop any time."
                         },
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
                         color = scheme.onSurfaceVariant,
                     )
                 }
@@ -178,18 +177,20 @@ fun StressLabDialog(
                             val selected = seconds == selectedDuration
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (selected) scheme.primary else scheme.surfaceContainerHigh.copy(alpha = 0.7f))
+                                    .heightIn(min = 44.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) scheme.primary else scheme.surfaceContainerHigh.copy(alpha = 0.55f))
                                     .border(
                                         1.dp,
-                                        if (selected) Color.Transparent else scheme.outline.copy(alpha = 0.5f),
-                                        RoundedCornerShape(50),
+                                        if (selected) Color.Transparent else scheme.outlineVariant.copy(alpha = 0.85f),
+                                        RoundedCornerShape(10.dp),
                                     )
                                     .clickable(role = Role.RadioButton) {
                                         selectedDuration = seconds
                                         if (!state.running) onReset(seconds)
                                     }
-                                    .padding(horizontal = 18.dp, vertical = 11.dp),
+                                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = label,
@@ -257,14 +258,14 @@ fun StressLabDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(scheme.surfaceContainerHigh.copy(alpha = 0.65f))
-                            .border(1.dp, scheme.outline.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(scheme.surfaceContainerHigh.copy(alpha = 0.34f))
+                            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
                             .padding(Space.md),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.Bottom) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Overline("Sustained score", color = m.thermal)
+                                Overline("Sustained score")
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(
                                         text = result.sustainedPercent.toString(),
@@ -283,25 +284,16 @@ fun StressLabDialog(
                                         modifier = Modifier.padding(start = 2.dp, bottom = 8.dp),
                                     )
                                 }
-                                Text(
-                                    text = result.verdict,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = m.thermal,
-                                )
                             }
-                            IconBadge(
-                                icon = when {
-                                    result.sustainedPercent >= 76 -> SiIcons.ShieldCheck
-                                    result.sustainedPercent >= 62 -> SiIcons.Gauge
-                                    else -> SiIcons.Flame
-                                },
-                                tint = when {
+                            Text(
+                                text = result.verdict,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = when {
                                     result.sustainedPercent >= 76 -> m.success
                                     result.sustainedPercent >= 62 -> m.warning
                                     else -> m.danger
                                 },
-                                size = 46.dp,
-                                iconSize = 22.dp,
+                                modifier = Modifier.padding(bottom = 8.dp),
                             )
                         }
                         Spacer(Modifier.height(Space.sm))
@@ -311,40 +303,23 @@ fun StressLabDialog(
                             color = scheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(Space.md))
-                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                            StatTile(
-                                label = "Peak clock",
-                                value = Fmt.freqLabel(result.peakFreqMhz),
-                                icon = SiIcons.Zap,
-                                tint = m.cpu,
-                                modifier = Modifier.weight(1f),
-                            )
-                            StatTile(
-                                label = "Sustained",
-                                value = Fmt.freqLabel(result.sustainedFreqMhz),
-                                icon = SiIcons.Gauge,
-                                tint = m.gpu,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        Spacer(Modifier.height(Space.sm))
-                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                            StatTile(
-                                label = "Avg load",
-                                value = Fmt.percent(result.avgLoadPercent, 1),
-                                icon = SiIcons.Cpu,
-                                tint = m.cpu,
-                                modifier = Modifier.weight(1f),
-                            )
-                            StatTile(
-                                label = "Peak temp",
-                                value = result.peakTempC?.let { Fmt.trimFloat(it, 1) } ?: "—",
-                                unit = if (result.peakTempC != null) "°C" else null,
-                                icon = SiIcons.Thermometer,
-                                tint = m.thermal,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
+                        DataStrip(
+                            points = listOf(
+                                DataPoint("Peak clock", Fmt.freqLabel(result.peakFreqMhz)),
+                                DataPoint("Sustained", Fmt.freqLabel(result.sustainedFreqMhz)),
+                            ),
+                        )
+                        Spacer(Modifier.height(Space.md))
+                        DataStrip(
+                            points = listOf(
+                                DataPoint("Avg load", Fmt.percent(result.avgLoadPercent, 1)),
+                                DataPoint(
+                                    "Peak temp",
+                                    result.peakTempC?.let { Fmt.trimFloat(it, 1) } ?: "—",
+                                    unit = if (result.peakTempC != null) "°C" else null,
+                                ),
+                            ),
+                        )
                         result.tempRiseC?.let { rise ->
                             Spacer(Modifier.height(Space.sm))
                             Text(
@@ -425,9 +400,9 @@ private fun StressChart(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainerHigh.copy(alpha = 0.5f))
-            .border(1.dp, scheme.outline.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(scheme.surfaceContainerHigh.copy(alpha = 0.30f))
+            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
             .padding(horizontal = Space.md, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -506,7 +481,7 @@ private fun StressChart(
                         drawPath(
                             path = fill,
                             brush = Brush.verticalGradient(
-                                colors = listOf(tint.copy(alpha = 0.28f), tint.copy(alpha = 0.0f)),
+                                colors = listOf(tint.copy(alpha = 0.10f), tint.copy(alpha = 0.0f)),
                                 startY = 0f,
                                 endY = h,
                             ),
@@ -514,9 +489,9 @@ private fun StressChart(
                         drawPath(
                             path = line,
                             color = tint,
-                            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                            style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                         )
-                        drawCircle(color = tint, radius = 3.dp.toPx(), center = Offset(lastX, lastY))
+                        drawCircle(color = tint, radius = 2.4.dp.toPx(), center = Offset(lastX, lastY))
                     }
                 }
             }

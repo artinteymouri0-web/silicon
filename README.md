@@ -63,9 +63,10 @@ shows the real numbers, and tells you honestly when a value is unavailable.
   the latest stability result.
 - **Themes & accessibility** — dark **Obsidian lab** (optional true-black AMOLED),
   light **titanium**, system theme mode and optional Material You dynamic color. Space
-  Grotesk for display, Inter for copy, JetBrains Mono for data. Tab roles, content
-  descriptions, 48 dp touch targets, edge-to-edge insets and a baseline profile for faster
-  startup.
+  Grotesk for display, Inter for copy, JetBrains Mono for data. Information surfaces use
+  flat graphite panels, hairline rules, data strips and restrained copper accents instead
+  of decorative badges and gradients. Tab roles, content descriptions, 48 dp touch targets,
+  edge-to-edge insets and a baseline profile for faster startup.
 - **Optional local thermal alert** — opt-in notification when the peak sensor crosses your
   chosen threshold (default 48 °C, latched with hysteresis and a 5-minute cooldown).
 - **No ads, no analytics, no network calls of its own.** Everything is measured on-device.

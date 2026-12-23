@@ -63,13 +63,12 @@ fun Sparkline(
         if (w <= 0f || h <= 0f) return@Canvas
 
         if (showGuide) {
-            listOf(0.25f, 0.5f, 0.75f).forEach { f ->
+            listOf(0.33f, 0.67f).forEach { f ->
                 drawLine(
-                    color = guideColor,
+                    color = guideColor.copy(alpha = 0.12f),
                     start = Offset(0f, h * f),
                     end = Offset(w, h * f),
                     strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 6.dp.toPx())),
                 )
             }
         }
@@ -131,7 +130,7 @@ fun Sparkline(
             drawPath(
                 path = fillPath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(color.copy(alpha = 0.30f), color.copy(alpha = 0.0f)),
+                    colors = listOf(color.copy(alpha = 0.10f), color.copy(alpha = 0.0f)),
                     startY = 0f,
                     endY = h,
                 ),
@@ -156,17 +155,15 @@ fun Sparkline(
             path = linePath,
             color = color,
             style = Stroke(
-                width = 2.2.dp.toPx(),
+                width = 1.9.dp.toPx(),
                 cap = StrokeCap.Round,
                 join = StrokeJoin.Round,
             ),
         )
 
-        // Head marker — the "now" sample.
+        // Quiet "now" marker on the newest sample.
         val head = pts.last()
-        drawCircle(color = color.copy(alpha = 0.20f), radius = 7.dp.toPx() * progress.coerceAtLeast(0.05f), center = head)
-        drawCircle(color = color, radius = 3.2.dp.toPx(), center = head)
-        drawCircle(color = Color.White.copy(alpha = 0.9f), radius = 1.3.dp.toPx(), center = head)
+        drawCircle(color = color, radius = 2.6.dp.toPx(), center = head)
     }
 }
 
@@ -264,30 +261,22 @@ fun ScrollingSparkline(
             drawPath(
                 path = fillPath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0f)),
+                    colors = listOf(color.copy(alpha = 0.10f), color.copy(alpha = 0f)),
                     startY = padTop,
                     endY = h,
                 ),
             )
         }
 
-        // Soft glow under a crisp stroke.
-        drawPath(
-            path = line,
-            color = color.copy(alpha = 0.16f),
-            style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
         drawPath(
             path = line,
             color = color,
-            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
 
-        // Head marker — the newest sample, sliding in from the right edge.
+        // Quiet head marker on the newest sample.
         val head = pts.last()
-        drawCircle(color = color.copy(alpha = 0.20f), radius = 7.dp.toPx(), center = head)
-        drawCircle(color = color, radius = 3.2.dp.toPx(), center = head)
-        drawCircle(color = Color.White.copy(alpha = 0.9f), radius = 1.3.dp.toPx(), center = head)
+        drawCircle(color = color, radius = 2.6.dp.toPx(), center = head)
     }
 }
 
@@ -322,11 +311,7 @@ fun UsageBar(
         if (animated > 0.004f) {
             val w = (size.width * animated).coerceAtLeast(size.height)
             drawRoundRect(
-                brush = Brush.horizontalGradient(
-                    listOf(color.copy(alpha = 0.62f), color),
-                    startX = 0f,
-                    endX = w,
-                ),
+                color = color,
                 size = Size(w.coerceAtMost(size.width), size.height),
                 cornerRadius = r,
             )
@@ -404,11 +389,7 @@ fun MiniBars(
             val barH = size.height * frac
             val x = i * (barW + gap)
             drawRoundRect(
-                brush = Brush.verticalGradient(
-                    listOf(color, color.copy(alpha = 0.35f)),
-                    startY = size.height - barH,
-                    endY = size.height,
-                ),
+                color = color.copy(alpha = 0.75f),
                 topLeft = Offset(x, size.height - barH),
                 size = Size(barW, barH),
                 cornerRadius = CornerRadius(barW / 2f, barW / 2f),

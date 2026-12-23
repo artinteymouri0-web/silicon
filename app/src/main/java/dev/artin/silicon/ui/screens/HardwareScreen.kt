@@ -62,16 +62,17 @@ import dev.artin.silicon.data.MemoryStats
 import dev.artin.silicon.data.StorageInfo
 import dev.artin.silicon.ui.components.ActionButton
 import dev.artin.silicon.ui.components.ButtonTone
-import dev.artin.silicon.ui.components.CardHeader
 import dev.artin.silicon.ui.components.ChipHero
 import dev.artin.silicon.ui.components.IconBadge
 import dev.artin.silicon.ui.components.InfoRow
 import dev.artin.silicon.ui.components.LegendItem
 import dev.artin.silicon.ui.components.Overline
+import dev.artin.silicon.ui.components.DataPoint
+import dev.artin.silicon.ui.components.DataStrip
+import dev.artin.silicon.ui.components.SectionHeader
 import dev.artin.silicon.ui.components.Panel
 import dev.artin.silicon.ui.components.Pill
 import dev.artin.silicon.ui.components.ShimmerBox
-import dev.artin.silicon.ui.components.StatTile
 import dev.artin.silicon.ui.components.StressLabDialog
 import dev.artin.silicon.ui.components.UsageBar
 import dev.artin.silicon.ui.components.chipPalette
@@ -81,6 +82,7 @@ import dev.artin.silicon.ui.theme.Metric
 import dev.artin.silicon.ui.theme.Space
 import dev.artin.silicon.ui.theme.isDarkUi
 import dev.artin.silicon.ui.theme.loadColor
+import dev.artin.silicon.ui.theme.tempColor
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -337,7 +339,7 @@ private fun ChipHeroCard(
                     .background(
                         Brush.radialGradient(
                             colors = listOf(
-                                palette.glow.copy(alpha = if (dark) 0.20f else 0.13f),
+                                palette.glow.copy(alpha = if (dark) 0.14f else 0.09f),
                                 Color.Transparent,
                             ),
                         ),
@@ -350,34 +352,28 @@ private fun ChipHeroCard(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Space.md),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Pill(
-                text = "CPU ${load.roundToInt()}%",
-                icon = SiIcons.Activity,
-                tint = loadColor(load),
-            )
-            peakTemp?.let { temp ->
-                Pill(
-                    text = Fmt.tempC(temp, 1),
-                    icon = SiIcons.Thermometer,
-                    tint = if (temp >= 48f) m.danger else if (temp >= 42f) m.warning else m.success,
-                )
-            }
-            if (throttled) {
-                Pill(
-                    text = "Throttling likely",
-                    icon = SiIcons.TriangleAlert,
-                    tint = m.danger,
-                )
-            }
-        }
-        Spacer(Modifier.height(Space.sm))
+        DataStrip(
+            modifier = Modifier.padding(horizontal = Space.md),
+            points = listOf(
+                DataPoint(
+                    label = "CPU load",
+                    value = "${load.roundToInt()}",
+                    unit = "%",
+                    valueColor = loadColor(load),
+                ),
+                DataPoint(
+                    label = "Thermal",
+                    value = peakTemp?.let { Fmt.tempC(it, 1) } ?: "—",
+                    valueColor = peakTemp?.let { tempColor(it) } ?: scheme.onSurfaceVariant,
+                ),
+                DataPoint(
+                    label = "State",
+                    value = if (throttled) "Throttled" else "Nominal",
+                    valueColor = if (throttled) m.danger else m.success,
+                ),
+            ),
+        )
+        Spacer(Modifier.height(Space.md))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -390,20 +386,19 @@ private fun ChipHeroCard(
                 color = scheme.onSurface,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(Space.sm))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Pill(text = soc.vendor, tint = m.cpu)
-                soc.nodeNm?.let { Pill(text = "$it nm", tint = m.gpu) }
-                soc.year?.let { Pill(text = it.toString(), tint = m.thermal) }
-                Pill(text = soc.socModel, tint = scheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(Space.sm))
+            Spacer(Modifier.height(Space.xs))
+            val meta = buildList {
+                soc.nodeNm?.let { add("$it nm") }
+                soc.year?.let { add(it.toString()) }
+                add(soc.socModel)
+            }.joinToString("  ·  ")
+            Text(
+                text = "${soc.vendor}  ·  $meta",
+                style = DataText.tiny,
+                color = scheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(Space.md))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = SiIcons.Move3d,
@@ -413,7 +408,7 @@ private fun ChipHeroCard(
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    text = "Drag the die to tilt it · glow follows live load and heat",
+                    text = "Drag to tilt · glow tracks live load and heat",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -422,7 +417,7 @@ private fun ChipHeroCard(
             if (!soc.known) {
                 Spacer(Modifier.height(Space.sm))
                 Text(
-                    text = "This platform isn't in Silicon's curated SoC database yet, so its raw identifiers are shown above.",
+                    text = "Not in Silicon's curated SoC database yet — raw identifiers are shown above.",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -440,39 +435,30 @@ private fun StabilityLabCard(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val m = Metric.colors
     val result = stress.result
     Panel(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(Space.lg),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(icon = SiIcons.FlaskConical, tint = m.thermal, size = 40.dp, iconSize = 19.dp)
-            Spacer(Modifier.width(Space.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Stability lab",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = scheme.onSurface,
-                )
-                Text(
-                    text = if (result != null) {
-                        "${result.verdict} · ${result.sustainedPercent}% sustained clock"
-                    } else if (stress.running) {
-                        "Stress test running · ${stress.points.size} samples"
-                    } else {
-                        "Saturate every core and watch clocks, heat and throttling"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (stress.running) {
-                Pill(text = "LIVE", tint = m.danger)
-            }
-        }
+        SectionHeader(
+            title = "Stability lab",
+            meta = when {
+                stress.running -> "Running · ${stress.points.size} samples"
+                result != null -> "Last score ${result.sustainedPercent}%"
+                else -> "Idle"
+            },
+            metaColor = if (stress.running) Metric.colors.danger else scheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(Space.xs))
+        Text(
+            text = if (result != null) {
+                "${result.verdict} · ${result.sustainedPercent}% sustained clock"
+            } else {
+                "Saturate every core and watch clocks, heat and throttling."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(Space.md))
         ActionButton(
             text = if (result != null || stress.running) "Open stability lab" else "Open stress test",
@@ -492,27 +478,17 @@ private fun ShareExportCard(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val m = Metric.colors
     Panel(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(Space.lg),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(icon = SiIcons.Share2, tint = m.gpu, size = 40.dp, iconSize = 18.dp)
-            Spacer(Modifier.width(Space.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Share & export",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = scheme.onSurface,
-                )
-                Text(
-                    text = "A rendered spec card, a full report, or the medium home widget.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-        }
+        SectionHeader(title = "Share & export")
+        Spacer(Modifier.height(Space.xs))
+        Text(
+            text = "A rendered spec card, plain-text or JSON report, and the medium home widget.",
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+        )
         Spacer(Modifier.height(Space.md))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             ActionButton(
@@ -555,35 +531,18 @@ private fun QuickStatsRow(
     hardware: HardwareInfo,
     modifier: Modifier = Modifier,
 ) {
-    val m = Metric.colors
     val (ramValue, ramUnit) = splitBytes(hardware.ramTotalBytes)
     val (storeValue, storeUnit) = splitBytes(hardware.storageTotalBytes)
-    Row(
+    Panel(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.md),
     ) {
-        StatTile(
-            label = "CPU cores",
-            value = hardware.cpuCoreCount.toString(),
-            icon = SiIcons.Cpu,
-            tint = m.cpu,
-            modifier = Modifier.weight(1f),
-        )
-        StatTile(
-            label = "Memory",
-            value = ramValue,
-            unit = ramUnit,
-            icon = SiIcons.MemoryStick,
-            tint = m.ram,
-            modifier = Modifier.weight(1f),
-        )
-        StatTile(
-            label = "Storage",
-            value = storeValue,
-            unit = storeUnit,
-            icon = SiIcons.HardDrive,
-            tint = m.storage,
-            modifier = Modifier.weight(1f),
+        DataStrip(
+            points = listOf(
+                DataPoint("CPU cores", hardware.cpuCoreCount.toString()),
+                DataPoint("Memory", ramValue, unit = ramUnit.ifBlank { null }),
+                DataPoint("Storage", storeValue, unit = storeUnit.ifBlank { null }),
+            ),
         )
     }
 }
@@ -594,8 +553,6 @@ private fun QuickStatsRow(
 private fun SpecCard(
     title: String,
     subtitle: String?,
-    icon: ImageVector,
-    tint: Color,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -603,8 +560,6 @@ private fun SpecCard(
     val scheme = MaterialTheme.colorScheme
     Panel(modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(Space.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(icon = icon, tint = tint, size = 38.dp, iconSize = 18.dp)
-            Spacer(Modifier.width(Space.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -612,7 +567,7 @@ private fun SpecCard(
                     color = scheme.onSurface,
                 )
                 if (!subtitle.isNullOrBlank()) {
-                    Spacer(Modifier.height(1.dp))
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -638,17 +593,18 @@ private fun ProcessorCard(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val m = Metric.colors
     val soc = hardware.soc
 
     SpecCard(
         title = "Processor",
         subtitle = soc.marketingName,
-        icon = SiIcons.Cpu,
-        tint = m.cpu,
         modifier = modifier,
         trailing = {
-            Pill(text = "${hardware.cpuCoreCount} cores", tint = m.cpu)
+            Text(
+                text = "${hardware.cpuCoreCount} cores",
+                style = DataText.tiny,
+                color = scheme.onSurfaceVariant,
+            )
         },
     ) {
         InfoRow("Vendor", soc.vendor)
@@ -696,43 +652,47 @@ private fun tierTint(tier: CoreTier): Color = when (tier) {
 private fun ClusterRow(cluster: CpuClusterSummary) {
     val scheme = MaterialTheme.colorScheme
     val tint = tierTint(cluster.tier)
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(scheme.surfaceContainerHigh.copy(alpha = 0.55f))
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.85f), shape)
-            .padding(horizontal = Space.md, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(tint),
-        )
-        Spacer(Modifier.width(Space.sm))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = cluster.label,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = scheme.onSurface,
-                maxLines = 1,
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(tint),
             )
+            Spacer(Modifier.width(Space.sm))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = cluster.label,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                )
+                Text(
+                    text = if (cluster.coreIndices.isEmpty()) "—" else cluster.coreIndices.joinToString(" · ") { "c$it" },
+                    style = DataText.tiny,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
-                text = if (cluster.coreIndices.isEmpty()) "—" else cluster.coreIndices.joinToString(" · ") { "c$it" },
-                style = DataText.tiny,
-                color = scheme.onSurfaceVariant,
+                text = if (cluster.maxFreqMhz > 0) Fmt.freqLabel(cluster.maxFreqMhz) else "—",
+                style = DataText.small,
+                color = tint,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            text = if (cluster.maxFreqMhz > 0) Fmt.freqLabel(cluster.maxFreqMhz) else "—",
-            style = DataText.small,
-            color = tint,
-            maxLines = 1,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(scheme.outlineVariant.copy(alpha = 0.45f)),
         )
     }
 }
@@ -750,37 +710,29 @@ private fun GraphicsCard(
     SpecCard(
         title = "Graphics",
         subtitle = gpuName,
-        icon = SiIcons.Zap,
-        tint = m.gpu,
         modifier = modifier,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            StatTile(
-                label = "Clock",
-                value = gpuRuntime?.freqMhz?.let { Fmt.gigahertzValue(it) } ?: "—",
-                unit = if ((gpuRuntime?.freqMhz ?: 0) > 0) "GHz" else null,
-                icon = SiIcons.Gauge,
-                tint = m.gpu,
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = "Load",
-                value = gpuRuntime?.loadPercent?.let { it.roundToInt().toString() } ?: "—",
-                unit = if (gpuRuntime?.loadPercent != null) "%" else null,
-                icon = SiIcons.Activity,
-                tint = m.gpu,
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = "Max clock",
-                value = gpuRuntime?.maxFreqMhz?.let { Fmt.gigahertzValue(it) } ?: "—",
-                unit = if ((gpuRuntime?.maxFreqMhz ?: 0) > 0) "GHz" else null,
-                icon = SiIcons.Timer,
-                tint = m.gpu,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(Space.md))
+        DataStrip(
+            points = listOf(
+                DataPoint(
+                    label = "Clock",
+                    value = gpuRuntime?.freqMhz?.let { Fmt.gigahertzValue(it) } ?: "—",
+                    unit = if ((gpuRuntime?.freqMhz ?: 0) > 0) "GHz" else null,
+                    valueColor = m.gpu,
+                ),
+                DataPoint(
+                    label = "Load",
+                    value = gpuRuntime?.loadPercent?.let { it.roundToInt().toString() } ?: "—",
+                    unit = if (gpuRuntime?.loadPercent != null) "%" else null,
+                ),
+                DataPoint(
+                    label = "Max clock",
+                    value = gpuRuntime?.maxFreqMhz?.let { Fmt.gigahertzValue(it) } ?: "—",
+                    unit = if ((gpuRuntime?.maxFreqMhz ?: 0) > 0) "GHz" else null,
+                ),
+            ),
+        )
+        Spacer(Modifier.height(Space.sm))
         InfoRow("GPU", hardware.soc.gpuName ?: "Not identified")
         InfoRow(
             label = "OpenGL renderer",
@@ -795,7 +747,7 @@ private fun GraphicsCard(
             value = hardware.gpu.glVersion?.takeIf { it.isNotBlank() } ?: "Not readable",
         )
         if (gpuRuntime?.freqMhz == null) {
-            Spacer(Modifier.height(Space.xs))
+            Spacer(Modifier.height(Space.sm))
             Text(
                 text = "Live GPU clocks appear when the kernel exposes KGSL or devfreq nodes readable by Silicon.",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
@@ -820,40 +772,20 @@ private fun MemoryStorageCard(
     val free = storage?.freeBytes ?: 0L
     val used = (total - free).coerceAtLeast(0L)
     val fraction = if (total > 0L) used.toFloat() / total.toFloat() else 0f
+    val (availValue, availUnit) = memory?.let { splitBytes(it.availableBytes) } ?: ("—" to "")
 
     SpecCard(
         title = "Memory & storage",
         subtitle = if (hardware.is64Bit) "64-bit platform" else "32-bit platform",
-        icon = SiIcons.MemoryStick,
-        tint = m.ram,
         modifier = modifier,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            StatTile(
-                label = "RAM",
-                value = ramValue,
-                unit = ramUnit,
-                icon = SiIcons.MemoryStick,
-                tint = m.ram,
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = "Storage",
-                value = storeValue,
-                unit = storeUnit,
-                icon = SiIcons.HardDrive,
-                tint = m.storage,
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = "Available",
-                value = memory?.let { splitBytes(it.availableBytes).first } ?: "—",
-                unit = memory?.let { splitBytes(it.availableBytes).second },
-                icon = SiIcons.CircleCheck,
-                tint = m.storage,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        DataStrip(
+            points = listOf(
+                DataPoint("RAM", ramValue, unit = ramUnit.ifBlank { null }),
+                DataPoint("Storage", storeValue, unit = storeUnit.ifBlank { null }),
+                DataPoint("Available", availValue, unit = availUnit.ifBlank { null }),
+            ),
+        )
         Spacer(Modifier.height(Space.md))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Overline("Internal storage")
@@ -866,7 +798,7 @@ private fun MemoryStorageCard(
             )
         }
         Spacer(Modifier.height(Space.sm))
-        UsageBar(fraction = fraction, color = m.storage, height = 8.dp)
+        UsageBar(fraction = fraction, color = m.storage, height = 6.dp)
         Spacer(Modifier.height(Space.sm))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
             LegendItem(m.storage, "Used", if (total > 0L) Fmt.bytesShort(used) else "—")
@@ -887,12 +819,9 @@ private fun DisplayCard(
     display: DisplayInfo,
     modifier: Modifier = Modifier,
 ) {
-    val m = Metric.colors
     SpecCard(
         title = "Display",
         subtitle = "${display.widthPx} × ${display.heightPx} px · ${display.densityDpi} dpi",
-        icon = SiIcons.Layers2,
-        tint = m.ram,
         modifier = modifier,
     ) {
         InfoRow("Resolution", "${display.widthPx} × ${display.heightPx} px")
@@ -930,7 +859,6 @@ private fun SoftwareCard(
     hardware: HardwareInfo,
     modifier: Modifier = Modifier,
 ) {
-    val m = Metric.colors
     val platform = listOf(hardware.board, hardware.hardware)
         .filter { it.isNotBlank() }
         .distinct()
@@ -938,8 +866,6 @@ private fun SoftwareCard(
     SpecCard(
         title = "Software",
         subtitle = "Android ${hardware.androidRelease} · API ${hardware.sdkInt}",
-        icon = SiIcons.Terminal,
-        tint = m.storage,
         modifier = modifier,
     ) {
         InfoRow("Android", "${hardware.androidRelease} · API ${hardware.sdkInt}")
@@ -958,13 +884,10 @@ private fun BatterySpecCard(
     battery: BatteryInfo?,
     modifier: Modifier = Modifier,
 ) {
-    val m = Metric.colors
     val scheme = MaterialTheme.colorScheme
     SpecCard(
         title = "Battery & power",
         subtitle = battery?.let { "${it.technology} · ${it.health}" } ?: "Waiting for battery telemetry",
-        icon = SiIcons.BatteryMedium,
-        tint = m.battery,
         modifier = modifier,
     ) {
         if (battery == null) {
