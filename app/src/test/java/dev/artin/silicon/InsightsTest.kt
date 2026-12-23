@@ -85,6 +85,30 @@ class InsightsTest {
     }
 
     @Test
+    fun thermalInsights_canFlagThrottlingWithoutLoadSupport() {
+        val cpu = CpuReading(
+            totalPercent = 0f,
+            cores = listOf(
+                CoreReading(
+                    index = 0,
+                    usagePercent = 0f,
+                    freqMhz = 1800,
+                    minFreqMhz = 500,
+                    maxFreqMhz = 3200,
+                    online = true,
+                    tier = CoreTier.PRIME,
+                ),
+            ),
+            avgFreqMhz = 1800,
+            loadAvg = null,
+            supported = false,
+        )
+        val insights = computeThermalInsights(cpu, Temperatures(peakC = 50f))
+        assertTrue(insights.throttled)
+        assertEquals(1800f / 3200f, insights.freqCapRatio!!, 0.001f)
+    }
+
+    @Test
     fun wifiRssiLabel_mapsSignalStrength() {
         assertEquals("Excellent", wifiRssiLabel(-42))
         assertEquals("Good", wifiRssiLabel(-55))

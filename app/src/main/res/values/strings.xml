@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Silicon</string>
     <string name="widget_label">Silicon telemetry</string>
-    <string name="widget_description">Live CPU, thermal and battery telemetry in a compact medium widget.</string>
+    <string name="widget_description">Live thermal, battery, memory and clock telemetry, plus CPU load where exposed, in a compact medium widget.</string>
     <string name="widget_badge_desc">Silicon</string>
     <string name="widget_refresh_desc">Refresh Silicon widget</string>
     <string name="tile_label">Silicon</string>

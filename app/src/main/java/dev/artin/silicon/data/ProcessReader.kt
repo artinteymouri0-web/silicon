@@ -145,11 +145,13 @@ internal class ProcessReader(private val context: Context) {
     /**
      * Reads the process table through the privileged shell (root or Shizuku).
      *
-     * The whole scan is one POSIX `sh` script that uses only shell builtins and buffers
-     * its result, so it finishes in a single `printf` even on shells where `printf` is
-     * not a builtin. Fields are separated by literal tabs (no octal escapes that vary
-     * between shells). Returns the parsed rows plus an error detail when nothing came
-     * back, so the UI can explain *why* instead of showing a generic failure.
+     * The whole scan is one POSIX `sh` script that uses only shell builtins and flushes
+     * its buffer in bounded chunks. A single buffered `printf` overflows ARG_MAX
+     * ("Argument list too long") once a device exposes several hundred processes, while
+     * a small chunk stays well under the exec limit even when `printf` is not a builtin.
+     * Fields are separated by literal tabs (no octal escapes that vary between shells).
+     * Returns the parsed rows plus an error detail when nothing came back, so the UI can
+     * explain *why* instead of showing a generic failure.
      */
     private fun readViaShell(): Pair<List<RawProc>, String?> {
         val tab = "\t"
@@ -171,8 +173,14 @@ internal class ProcessReader(private val context: Context) {
               cmd=
               IFS= read -r cmd < "${'$'}p/cmdline" 2>/dev/null
               out="${'$'}out${'$'}pid$tab${'$'}st$tab${'$'}rss$tab${'$'}uid$tab${'$'}cmd$nl"
+              if [ "${'$'}{#out}" -ge 16000 ]; then
+                printf '%s' "${'$'}out"
+                out=
+              fi
             done
-            printf '%s' "${'$'}out"
+            if [ -n "${'$'}out" ]; then
+              printf '%s' "${'$'}out"
+            fi
         """.trimIndent()
         val result = Shell.run(script, timeoutMs = 12000L)
         if (result.stdout.isBlank()) {

@@ -109,7 +109,10 @@ jobs:
 
             **Requires Android 8.0 (API 26) or newer.**
 
-            Live CPU, memory, thermal, battery and network telemetry work on any device.
+            Live memory, thermal, battery and network telemetry work on any device.
+            CPU clocks, core count and temperatures are read wherever the kernel exposes
+            them; CPU load appears where Android exposes `/proc/stat` and is otherwise shown
+            as `—` or a clear unavailable state, never a fake `0%`.
             The full process list and reliable process stopping need **root** or **Shizuku**
             (wireless ADB debugging). Without either, Android hides other apps' processes
             and Silicon falls back to a limited view.

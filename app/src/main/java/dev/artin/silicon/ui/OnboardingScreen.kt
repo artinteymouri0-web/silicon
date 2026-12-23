@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -54,14 +53,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,9 +81,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.artin.silicon.ui.components.IconBadge
 import dev.artin.silicon.ui.components.Overline
 import dev.artin.silicon.ui.icons.SiIcons
@@ -100,8 +92,6 @@ import dev.artin.silicon.ui.theme.Metric
 import dev.artin.silicon.ui.theme.MetricPalette
 import dev.artin.silicon.ui.theme.Space
 import dev.artin.silicon.ui.theme.isDarkUi
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.cos
@@ -109,8 +99,6 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** How long each section stays on screen before the tour advances on its own. */
-private const val TOUR_STEP_MS = 5800
 private const val TOUR_SLIDE_MS = 700
 private const val TOUR_ENTER_MS = 1300
 private val TourEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
@@ -147,8 +135,8 @@ private fun buildTourPages(m: MetricPalette): List<TourPage> = listOf(
         number = "01",
         eyebrow = "Live telemetry",
         title = "See your device breathe.",
-        description = "A real-time pulse of your phone — CPU load and per-core clocks, " +
-            "memory, thermals, battery, and network throughput that moves four times a second.",
+        description = "A real-time pulse of your phone — per-core clocks, live CPU load where " +
+            "Android exposes it, memory, thermals, battery, and network throughput at four times a second.",
         icon = SiIcons.Activity,
         accent = m.cpu,
         motif = TourMotif.PULSE,
@@ -161,7 +149,7 @@ private fun buildTourPages(m: MetricPalette): List<TourPage> = listOf(
         features = listOf(
             TourFeature(SiIcons.Activity, "CPU, memory, battery and thermals at 1 Hz", m.cpu),
             TourFeature(SiIcons.Wifi, "Download and upload graphs at 4 Hz", m.netDown),
-            TourFeature(SiIcons.Gauge, "Per-core clocks and utilisation", m.thermal),
+            TourFeature(SiIcons.Gauge, "Per-core clocks, plus load where exposed", m.thermal),
         ),
     ),
     TourPage(
@@ -235,11 +223,10 @@ private fun buildTourPages(m: MetricPalette): List<TourPage> = listOf(
 )
 
 /**
- * First-launch tour. It plays automatically, one section at a time, with a slowly
- * orbiting hero illustration, live signal motifs and an animated accent that follows
- * the active page. Swiping, tapping Continue / a progress segment, or Skip all work
- * at any time; the countdown only runs while the activity is resumed and is paused
- * whenever a finger touches the pager.
+ * First-launch tour. It never advances on its own: the reader moves between the
+ * four sections with Continue, a progress segment, a swipe or Skip. Each page is
+ * measured from the pager viewport so tablets and phones both settle on a full
+ * page with a slowly orbiting hero illustration and an accent matched to the page.
  */
 @Composable
 fun OnboardingScreen(
@@ -273,57 +260,6 @@ fun OnboardingScreen(
         animationSpec = infiniteRepeatable(tween(23000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "driftB",
     )
-
-    // The countdown pauses while the app is not in the foreground.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var resumed by remember { mutableStateOf(true) }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> resumed = true
-                Lifecycle.Event.ON_PAUSE -> resumed = false
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    // One shared segment fill: drives the progress bar and the auto-advance clock.
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(current, resumed) {
-        if (!resumed) return@LaunchedEffect
-        while (true) {
-            // Never start counting while a swipe or a programmatic slide is moving.
-            snapshotFlow { pagerState.isScrollInProgress }.filter { !it }.first()
-            if (pagerState.currentPage != current) return@LaunchedEffect
-
-            progress.snapTo(0f)
-            val countdown = launch {
-                progress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(TOUR_STEP_MS, easing = LinearEasing),
-                )
-            }
-            val interrupt = launch {
-                // A finger on the pager pauses the tour and resets this segment.
-                snapshotFlow { pagerState.isScrollInProgress }.filter { it }.first()
-                progress.snapTo(0f)
-                countdown.cancel()
-            }
-            countdown.join()
-            interrupt.cancel()
-            if (progress.value < 0.999f) continue
-
-            if (current >= pages.lastIndex) return@LaunchedEffect
-            pagerState.animateScrollToPage(
-                page = current + 1,
-                animationSpec = tween(TOUR_SLIDE_MS, easing = TourEasing),
-            )
-            // If a gesture stopped the slide before the page settled, loop and retry.
-            if (pagerState.currentPage != current) return@LaunchedEffect
-        }
-    }
 
     val goTo: (Int) -> Unit = { raw ->
         val target = raw.coerceIn(0, pages.lastIndex)
@@ -460,7 +396,6 @@ fun OnboardingScreen(
                     TourProgress(
                         count = pages.size,
                         current = current,
-                        progress = progress,
                         accent = accent,
                         onSelect = goTo,
                     )
@@ -469,7 +404,7 @@ fun OnboardingScreen(
                         isLast = isLast,
                         accent = accent,
                         onClick = {
-                            if (isLast) finishWithHaptic() else goTo(pagerState.currentPage + 1)
+                            if (isLast) finishWithHaptic() else goTo(current + 1)
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -495,7 +430,7 @@ private fun TourHint(isLast: Boolean) {
             text = if (last) {
                 "Replay this tour anytime from Hardware"
             } else {
-                "Plays on its own · Swipe or tap Continue"
+                "Swipe or tap Continue"
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
@@ -612,7 +547,6 @@ private fun TourTopBar(
 private fun TourProgress(
     count: Int,
     current: Int,
-    progress: Animatable<Float, AnimationVector1D>,
     accent: Color,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -652,12 +586,7 @@ private fun TourProgress(
                         color = scheme.onSurface.copy(alpha = if (index <= current) 0.13f else 0.085f),
                         cornerRadius = CornerRadius(radius, radius),
                     )
-                    // Reading progress.value here invalidates only this draw call.
-                    val fill = when {
-                        index < current -> 1f
-                        index == current -> progress.value.coerceIn(0f, 1f)
-                        else -> 0f
-                    }
+                    val fill = if (index <= current) 1f else 0f
                     if (fill > 0f) {
                         val w = (size.width * fill).coerceIn(size.height, size.width)
                         drawRoundRect(
@@ -823,7 +752,10 @@ private fun TourPageView(
     val scheme = MaterialTheme.colorScheme
     val accent = page.accent
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         val viewportHeight = maxHeight
         val heroHeight = (viewportHeight * 0.44f).coerceIn(220.dp, 250.dp)
         Column(

@@ -24,16 +24,20 @@ Most "phone optimizer" apps show invented numbers and a big green "boost" button
 Silicon does the opposite: it reads the kernel and Android system APIs directly,
 shows the real numbers, and tells you honestly when a value is unavailable.
 
-- **First-launch guided tour** — a self-advancing, four-part introduction to Live,
-  Processes, Hardware and privacy. Each chapter has its own living hero illustration
+- **First-launch guided tour** — a four-part introduction to Live, Processes, Hardware
+  and privacy that never advances on its own. Move at your own pace with Continue, the
+  progress segments, a swipe or Skip. Each chapter has its own living hero illustration
   (heartbeat trace, task packets, circuit pulses, containment arcs), a slowly tilting
-  glass tile, orbiting icon badges with trails, drifting aurora glows, liquid progress
-  segments, a breathing call-to-action and layered parallax text, then a smooth
+  glass tile, orbiting icon badges with trails, drifting aurora glows, full-width pages
+  on tablets, a breathing call-to-action and layered parallax text, then a smooth
   hand-off into the dashboard. Replay it anytime from the Hardware tab.
-- **Live telemetry, once per second** — CPU load with a 60-second history, per-core
-  usage and clock, memory breakdown (used / cached / free), battery and temperatures.
-  Network throughput is measured four times a second so the download/upload readouts
-  and their scrolling graphs move smoothly instead of stepping once per second.
+- **Live telemetry, once per second** — CPU load with a 60-second history wherever
+  Android exposes `/proc/stat`, plus per-core clocks, memory breakdown (used / cached /
+  free), battery and temperatures. When the kernel hides utilisation, Silicon says so
+  plainly and shows the clocks, core count and temperatures it can still read — never a
+  fake 0% gauge or flat history line. Network throughput is measured four times a second
+  so the download/upload readouts and their scrolling graphs move smoothly instead of
+  stepping once per second.
 - **Exact hardware identity** — reads `ro.soc.model` / `Build.SOC_MODEL` and matches it
   against a curated SoC database (Snapdragon, Dimensity, Exynos, Tensor, Kirin) for the
   marketing name, GPU, process node and launch year. Unknown platforms keep their raw
@@ -50,17 +54,15 @@ shows the real numbers, and tells you honestly when a value is unavailable.
   (measured trend, fuel-gauge fallback), thermal level and frequency-cap (throttling)
   detection, Wi-Fi RSSI and local IP. Core clusters are grouped by performance tier and
   open into per-core detail.
-- **Stability lab** — saturates every online core for 30 s to 3 minutes while charting
-  real load, average clock and peak temperature twice per second, then scores sustained
-  clock (how much of the peak frequency the chip held before thermal limits stepped in).
 - **Home-screen widget, Quick Settings tile & launcher shortcuts** — a medium 4×2 widget
-  with live CPU, thermal, battery, RAM and clock readings; a Quick Settings tile with live
-  CPU/temperature/battery subtitle; long-press shortcuts for Live, Processes, Hardware
-  and replaying the tour. A guided preview after the tour (and in Settings) pins the widget
-  with one tap on launchers that support pinning.
+  with live thermal, battery, RAM and clock readings plus CPU load where Android exposes
+  it (otherwise `—`); a Quick Settings tile with live CPU/temperature/battery subtitle;
+  long-press shortcuts for Live, Processes, Hardware and replaying the tour. A guided
+  preview after the tour (and in Settings) pins the widget with one tap on launchers that
+  support pinning.
 - **Share & export** — renders an offline 1080×1350 spec card (PNG via a local
-  FileProvider) and full text/JSON system reports that include hardware, telemetry and
-  the latest stability result.
+  FileProvider) and full text/JSON system reports covering hardware and live telemetry,
+  marking hidden CPU load as unavailable instead of `0%`.
 - **Themes & accessibility** — dark **Obsidian lab** (optional true-black AMOLED),
   light **titanium**, system theme mode and optional Material You dynamic color. Space
   Grotesk for display, Inter for copy, JetBrains Mono for data. Information surfaces use
@@ -75,17 +77,19 @@ shows the real numbers, and tells you honestly when a value is unavailable.
 
 | Tab | What it shows |
 | --- | --- |
-| **Live** | CPU hero gauge with flanking temperature and average clock, utilisation sparkline, per-core tiles, memory segments, thermal sensors, battery, and a 4 Hz network panel with smoothly scrolling download/upload traces. |
+| **Live** | CPU hero gauge with flanking temperature and average clock plus a utilisation sparkline when `/proc/stat` is readable; otherwise an honest unavailable note with live clocks, temperature and core count. Per-core tiles, memory segments, thermal sensors, battery, and a 4 Hz network panel with smoothly scrolling traces. |
 | **Processes** | Searchable, sortable process table with access-tier pill (Root / Shizuku / Limited), process detail sheet and stop confirmation. The supervisor process loop only runs while this tab is visible. |
-| **Hardware** | Interactive live-linked 3D chip (drag to tilt; glow follows load and heat), quick specs, Stability lab, Processor (clusters + governors + ISA extensions), Graphics, Memory & Storage, Display, Software, Battery & power, plus Share & export actions. Missing values show `—`. |
+| **Hardware** | Interactive 3D chip (drag to tilt; glow follows load where exposed and chip temperature), quick specs, Processor (clusters + governors + ISA extensions), Graphics identity (GPU model, OpenGL renderer/vendor/version), Memory & Storage, Display, Software, Battery & power, plus Share & export actions. Missing values show `—`. |
 
 ### Beyond the app
 
-- **Widget (4×2)** — live CPU load, peak temperature, battery/charging, RAM and top clock.
-  Refreshes every few seconds while Silicon is open, every 15 minutes in the background
-  (inexact alarm), and on tap of the refresh button. Tap the widget to open Live.
+- **Widget (4×2)** — peak temperature, battery/charging, RAM, top clock and CPU load where
+  Android exposes it (otherwise `—`). Refreshes every few seconds while Silicon is open,
+  every 15 minutes in the background (inexact alarm), and on tap of the refresh button.
+  Tap the widget to open Live.
 - **Quick Settings tile** — add from Settings (Android 13+ prompt) or Quick Settings edit
-  mode. Shows CPU load · temperature · battery while the shade is open; tap opens Live.
+  mode. Shows temperature · battery · CPU load where exposed while the shade is open; tap
+  opens Live.
 - **Launcher shortcuts** — static long-press shortcuts for Live, Processes, Hardware and
   Replay tour. Debug builds use the `.debug` package so both can be installed together.
 - **Settings** — open from the sliders button on the Live header: theme mode, AMOLED
@@ -128,8 +132,9 @@ Android does not let a normal app enumerate other apps' processes. Silicon adapt
 
 In Limited mode the Processes tab explains the restriction and offers *Grant access* when
 Shizuku is running, or *Recheck access* otherwise. The Live and Hardware tabs are never
-restricted by root/Shizuku, though some OEM kernels hide specific thermal zones or GPU
-clock nodes; Silicon shows `—` for those.
+restricted by root/Shizuku, though Android hides `/proc/stat` from third-party apps on
+modern releases and some OEM kernels hide specific thermal zones or cpufreq nodes; Silicon
+shows `—` or a clear unavailable state for those instead of inventing numbers.
 
 ## Build from source
 
@@ -172,12 +177,12 @@ app/src/main/java/dev/artin/silicon/
 │   ├── WidgetUpdater.kt       4×2 RemoteViews widget + sampler + provider
 │   └── SiliconTileService.kt  Quick Settings tile with live subtitle
 ├── data/
-│   ├── CpuReader.kt            /proc/stat delta, per-core cpufreq
+│   ├── CpuReader.kt            /proc/stat delta when readable, per-core cpufreq
 │   ├── MemoryReader.kt         /proc/meminfo parser
 │   ├── ThermalReader.kt        /sys/class/thermal zones and normalisation
 │   ├── BatteryReader.kt        sticky battery intent
 │   ├── NetworkReader.kt        traffic stats, Wi-Fi link info
-│   ├── GpuReader.kt            KGSL / devfreq nodes + GL renderer
+│   ├── GpuReader.kt            GL renderer / vendor / version identity
 │   ├── StorageReader.kt        StatFs
 │   ├── HardwareCollector.kt    static hardware facts
 │   ├── ProcessReader.kt        /proc enumeration, protection rules, kill logic
@@ -187,7 +192,7 @@ app/src/main/java/dev/artin/silicon/
     ├── Atmosphere.kt           background glows, lattice and circuit traces
     ├── theme/                  colour tokens, typography, spacing, metric palette
     ├── components/             panels, gauges, charts, 3D chip, dock, settings,
-    │                           stress lab and widget preview dialogs
+    │                           and widget preview dialog
     ├── icons/SiIcons.kt        generated stroke icon set
     └── screens/                Live, Processes, Hardware
 ```
@@ -212,8 +217,11 @@ Root access is requested with `su -c id` when the app starts; nothing runs witho
 - Kernel threads are hidden from the process list on purpose.
 - Process CPU% is a delta between samples; the first sample after opening the tab reads 0%.
 - `kill -9` on native processes is only available with root.
-- Some devices expose no readable thermal zones, no GPU frequency nodes, or no HDR / peak
-  luminance metadata. Those rows show `—` / "Not reported" instead of fallback numbers.
+- Modern Android hides `/proc/stat` from third-party apps, so live CPU load is only shown
+  when readable (for example with shell access or on older/OEM-open devices). Without it,
+  the Live hero and widget show a clear unavailable state and `—`, never `0%`. Thermal
+  zones, cpufreq nodes and HDR / peak luminance metadata can likewise be missing; those
+  rows show `—` / "Not reported" instead of fallback numbers.
 - The SoC database lists well-documented chips only; unrecognised hardware falls back to
   the raw platform identifiers from the device.
 - One-tap widget pinning depends on the launcher supporting `requestPinAppWidget`;

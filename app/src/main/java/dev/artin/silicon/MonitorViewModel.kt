@@ -26,14 +26,10 @@ import dev.artin.silicon.data.NetworkInfo
 import dev.artin.silicon.data.ProcessExtras
 import dev.artin.silicon.data.ProcessInfo
 import dev.artin.silicon.data.ProcessSnapshot
-import dev.artin.silicon.data.StressPoint
-import dev.artin.silicon.data.StressResult
-import dev.artin.silicon.data.StressRunner
 import dev.artin.silicon.data.TelemetrySnapshot
 import dev.artin.silicon.data.ThermalInsights
 import dev.artin.silicon.data.computeThermalInsights
 import dev.artin.silicon.widget.WidgetUpdater
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -66,14 +62,6 @@ data class MonitorUiState(
     val accessBusy: Boolean = true,
     val batteryInsights: BatteryInsights = BatteryInsights(),
     val thermalInsights: ThermalInsights = ThermalInsights(),
-)
-
-data class StressUiState(
-    val running: Boolean = false,
-    val durationSec: Int = 60,
-    val points: List<StressPoint> = emptyList(),
-    val result: StressResult? = null,
-    val error: String? = null,
 )
 
 data class ProcessUiState(
@@ -118,14 +106,10 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     private val _network = MutableStateFlow(NetworkUiState())
     val networkState = _network.asStateFlow()
 
-    private val _stress = MutableStateFlow(StressUiState())
-    val stressState = _stress.asStateFlow()
-
     private val _processExtras = MutableStateFlow(ProcessExtrasState())
     val processExtras = _processExtras.asStateFlow()
 
     private val batteryTracker = BatteryRateTracker()
-    private var stressJob: Job? = null
     private var extraJob: Job? = null
     private var telemetryTicks = 0
     private var tempAlertLatched = false
@@ -445,43 +429,8 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         _events.tryEmit(text)
     }
 
-    // ── Stability lab ────────────────────────────────────────────────────────
-
-    fun startStressTest(durationSec: Int) {
-        if (stressJob?.isActive == true) return
-        val duration = durationSec.coerceIn(15, 180)
-        _stress.value = StressUiState(running = true, durationSec = duration)
-        stressJob = viewModelScope.launch {
-            try {
-                val result = StressRunner(getApplication()).run(duration) { point ->
-                    _stress.update { it.copy(points = it.points + point) }
-                }
-                _stress.update { it.copy(running = false, result = result) }
-            } catch (cancelled: CancellationException) {
-                _stress.update { it.copy(running = false) }
-                throw cancelled
-            } catch (error: Throwable) {
-                _stress.update {
-                    it.copy(running = false, error = error.message ?: "The stress test could not run")
-                }
-            }
-        }
-    }
-
-    fun stopStressTest() {
-        stressJob?.cancel()
-        stressJob = null
-        _stress.update { it.copy(running = false) }
-    }
-
-    fun resetStressTest(durationSec: Int = _stress.value.durationSec) {
-        if (_stress.value.running) return
-        _stress.value = StressUiState(durationSec = durationSec.coerceIn(15, 180))
-    }
-
     override fun onCleared() {
         processJob?.cancel()
-        stressJob?.cancel()
         extraJob?.cancel()
         super.onCleared()
     }

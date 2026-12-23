@@ -96,8 +96,11 @@ internal fun computeThermalInsights(cpu: CpuReading, temperatures: Temperatures)
     val ratio = topCore?.let {
         (it.freqMhz.toFloat() / it.maxFreqMhz.toFloat()).coerceIn(0f, 1f)
     }
+    // When /proc/stat is hidden the load reading is unknown, not zero; a low clock
+    // ratio at a warm temperature is still meaningful evidence of capping.
+    val loadHighOrUnknown = !cpu.supported || cpu.totalPercent >= 15f
     val throttled = ratio != null && peak != null &&
-        ratio < 0.86f && peak >= 42f && cpu.totalPercent >= 15f
+        ratio < 0.86f && peak >= 42f && loadHighOrUnknown
     val level = when {
         peak == null -> "Unknown"
         peak >= 55f -> "Critical"

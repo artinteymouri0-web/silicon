@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.SystemClock
+import android.view.View
 import android.widget.RemoteViews
 import dev.artin.silicon.MainActivity
 import dev.artin.silicon.R
@@ -25,7 +26,8 @@ import java.util.Locale
 /** Everything the compact home-screen widget needs, sampled on-device. */
 data class WidgetData(
     val title: String,
-    val cpuPercent: Int,
+    /** Null when /proc/stat is hidden so the widget shows — instead of a fake 0%. */
+    val cpuPercent: Int?,
     val tempC: Float?,
     val batteryPercent: Int,
     val charging: Boolean,
@@ -85,7 +87,7 @@ object WidgetUpdater {
         val temp = temps?.peakC ?: temps?.cpuC ?: battery?.temperatureC
         return WidgetData(
             title = storedSoc ?: fallbackTitle,
-            cpuPercent = (cpu?.totalPercent ?: 0f).coerceIn(0f, 100f).toInt(),
+            cpuPercent = cpu?.takeIf { it.supported }?.totalPercent?.coerceIn(0f, 100f)?.toInt(),
             tempC = temp,
             batteryPercent = battery?.levelPercent ?: 0,
             charging = battery?.charging == true,
@@ -120,15 +122,21 @@ object WidgetUpdater {
         views.setTextViewText(R.id.widget_title, data.title)
         views.setTextColor(R.id.widget_title, onWidget)
         views.setTextColor(R.id.widget_subtitle, secondary)
-        views.setTextViewText(R.id.widget_cpu_value, "${data.cpuPercent}%")
-        views.setTextColor(R.id.widget_cpu_value, onWidget)
+        val cpuNow = data.cpuPercent
+        views.setTextViewText(R.id.widget_cpu_value, cpuNow?.let { "$it%" } ?: "—")
+        views.setTextColor(R.id.widget_cpu_value, if (cpuNow != null) onWidget else secondary)
         views.setTextViewText(R.id.widget_temp_value, data.tempC?.let { String.format(Locale.US, "%.0f°", it) } ?: "—")
         views.setTextColor(R.id.widget_temp_value, accent)
         views.setTextViewText(R.id.widget_battery_value, "${data.batteryPercent}%")
         views.setTextColor(R.id.widget_battery_value, if (data.charging) accent else batteryTint)
         views.setTextViewText(R.id.widget_battery_label, if (data.charging) "CHARGING" else "BATTERY")
         views.setTextColor(R.id.widget_battery_label, secondary)
-        views.setProgressBar(R.id.widget_progress, 100, data.cpuPercent, false)
+        if (cpuNow != null) {
+            views.setViewVisibility(R.id.widget_progress, View.VISIBLE)
+            views.setProgressBar(R.id.widget_progress, 100, cpuNow, false)
+        } else {
+            views.setViewVisibility(R.id.widget_progress, View.GONE)
+        }
         val freq = if (data.topFreqMhz > 0) "${String.format(Locale.US, "%.1f", data.topFreqMhz / 1000f)} GHz" else "— GHz"
         views.setTextViewText(R.id.widget_footer, "RAM ${data.memoryPercent}% · $freq")
         views.setTextColor(R.id.widget_footer, secondary)

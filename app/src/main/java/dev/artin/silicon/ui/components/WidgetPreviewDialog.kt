@@ -63,7 +63,7 @@ import kotlin.math.roundToInt
 @Composable
 fun WidgetPreviewDialog(
     title: String,
-    cpuPercent: Int,
+    cpuPercent: Int?,
     tempC: Float?,
     batteryPercent: Int,
     charging: Boolean,
@@ -143,7 +143,7 @@ fun WidgetPreviewDialog(
                 }
                 Spacer(Modifier.height(Space.xs))
                 Text(
-                    text = "Live CPU load, thermals, battery and memory in one home-screen card. Tap to open Silicon, or tap refresh on the widget to update.",
+                    text = "Live CPU load where Android exposes it, plus thermals, battery and memory in one home-screen card. Tap to open Silicon, or tap refresh on the widget to update.",
                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
                     color = scheme.onSurfaceVariant,
                 )
@@ -222,7 +222,7 @@ fun WidgetPreviewDialog(
 @Composable
 private fun WidgetMockup(
     title: String,
-    cpuPercent: Int,
+    cpuPercent: Int?,
     tempC: Float?,
     batteryPercent: Int,
     charging: Boolean,
@@ -298,14 +298,14 @@ private fun WidgetMockup(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1.15f)) {
                     Text(
-                        text = "$cpuPercent%",
+                        text = cpuPercent?.let { "$it%" } ?: "—",
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontFamily = SpaceGrotesk,
                             fontWeight = FontWeight.Bold,
                             fontSize = 25.sp,
                             lineHeight = 27.sp,
                         ),
-                        color = ink,
+                        color = if (cpuPercent != null) ink else muted,
                     )
                     Text(
                         text = "CPU LOAD",
@@ -373,13 +373,16 @@ private fun WidgetMockup(
                     .clip(RoundedCornerShape(2.dp))
                     .background(Color(0xFF202C3A)),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth((cpuPercent.coerceIn(0, 100) / 100f).coerceAtLeast(0.03f))
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(CopperBright),
-                )
+                val cpuNow = cpuPercent
+                if (cpuNow != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth((cpuNow.coerceIn(0, 100) / 100f).coerceAtLeast(0.03f))
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(CopperBright),
+                    )
+                }
             }
             Spacer(Modifier.height(7.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {

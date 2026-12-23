@@ -100,7 +100,6 @@ fun SiliconApp(
     val appPrefs = prefs ?: remember(context) { AppPrefs(context) }
     val ui by vm.uiState.collectAsStateWithLifecycle()
     val processes by vm.processState.collectAsStateWithLifecycle()
-    val stress by vm.stressState.collectAsStateWithLifecycle()
     val processExtras by vm.processExtras.collectAsStateWithLifecycle()
     // Kept as a State object (not read here) so 4 Hz network updates only recompose
     // the network panel inside the Live tab.
@@ -275,10 +274,6 @@ fun SiliconApp(
                             state = ui,
                             onReplayTour = { showOnboarding = true },
                             modifier = Modifier.fillMaxSize(),
-                            stress = stress,
-                            onStartStress = vm::startStressTest,
-                            onStopStress = vm::stopStressTest,
-                            onResetStress = vm::resetStressTest,
                             onOpenWidgetPreview = { showWidgetDialog = true },
                             onMessage = vm::showMessage,
                         )
@@ -359,7 +354,7 @@ fun SiliconApp(
         val telemetry = ui.telemetry
         WidgetPreviewDialog(
             title = ui.hardware?.soc?.marketingName ?: "Silicon telemetry",
-            cpuPercent = telemetry?.cpu?.totalPercent?.roundToInt()?.coerceIn(0, 100) ?: 0,
+            cpuPercent = telemetry?.cpu?.takeIf { it.supported }?.totalPercent?.roundToInt()?.coerceIn(0, 100),
             tempC = telemetry?.temperatures?.peakC ?: telemetry?.temperatures?.cpuC ?: telemetry?.battery?.temperatureC,
             batteryPercent = telemetry?.battery?.levelPercent ?: 0,
             charging = telemetry?.battery?.charging ?: false,

@@ -34,7 +34,6 @@ class ModelsTest {
         temperatures = Temperatures(peakC = peak),
         battery = BatteryInfo(),
         network = NetworkInfo(rxBytesPerSec = rx, txBytesPerSec = tx),
-        gpu = dev.artin.silicon.data.GpuRuntime(),
         storage = StorageInfo(),
         uptimeSeconds = 0L,
     )
@@ -51,6 +50,18 @@ class ModelsTest {
         assertEquals(listOf(41f, 0f), history.temp)
         assertEquals(listOf(100f, 2048f), history.netRx)
         assertEquals(listOf(5f, 7f), history.netTx)
+    }
+
+    @Test
+    fun history_dropsCpuSeriesWhenUtilisationIsUnsupported() {
+        var history = History()
+        history = history.push(snapshot(cpu = 42f, memUsed = 250L, peak = 41f, rx = 100f, tx = 5f))
+        val hidden = snapshot(cpu = 0f, memUsed = 500L, peak = 43f, rx = 200f, tx = 6f)
+            .copy(cpu = CpuReading(0f, emptyList(), 1800, null, supported = false))
+        history = history.push(hidden)
+
+        assertEquals(emptyList<Float>(), history.cpu)
+        assertEquals(listOf(25f, 50f), history.memory)
     }
 
     @Test

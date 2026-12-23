@@ -16,7 +16,6 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import dev.artin.silicon.R
 import dev.artin.silicon.data.HardwareInfo
-import dev.artin.silicon.data.StressResult
 import dev.artin.silicon.data.TelemetrySnapshot
 import java.io.File
 import java.io.FileOutputStream
@@ -304,7 +303,6 @@ object ShareExport {
     fun buildReportText(
         hardware: HardwareInfo?,
         telemetry: TelemetrySnapshot?,
-        stress: StressResult? = null,
         generatedAtMs: Long = System.currentTimeMillis(),
     ): String = buildString {
         appendLine("SILICON SYSTEM REPORT")
@@ -341,9 +339,14 @@ object ShareExport {
         }
         if (telemetry != null) {
             appendLine("[LIVE TELEMETRY]")
-            appendLine("CPU load: ${Fmt.percent(telemetry.cpu.totalPercent, 1)} · Avg clock: ${Fmt.freqLabel(telemetry.cpu.avgFreqMhz)}")
+            val loadKnown = telemetry.cpu.supported
+            appendLine(
+                "CPU load: " + (if (loadKnown) Fmt.percent(telemetry.cpu.totalPercent, 1) else "not exposed to third-party apps") +
+                    " · Avg clock: ${Fmt.freqLabel(telemetry.cpu.avgFreqMhz)}",
+            )
             telemetry.cpu.cores.forEach { core ->
-                appendLine("  Core ${core.index} (${core.tier.label}): ${Fmt.percent(core.usagePercent, 0)} at ${Fmt.freqLabel(core.freqMhz)} (max ${Fmt.freqLabel(core.maxFreqMhz)})${if (core.governor != null) " · ${core.governor}" else ""}")
+                val usage = if (loadKnown) "${Fmt.percent(core.usagePercent, 0)} at " else ""
+                appendLine("  Core ${core.index} (${core.tier.label}): $usage${Fmt.freqLabel(core.freqMhz)} (max ${Fmt.freqLabel(core.maxFreqMhz)})${if (core.governor != null) " · ${core.governor}" else ""}")
             }
             appendLine("Memory: ${Fmt.bytes(telemetry.memory.usedBytes)} / ${Fmt.bytes(telemetry.memory.totalBytes)} (${Fmt.percent(telemetry.memory.usedPercent, 1)})")
             appendLine("Swap: ${Fmt.bytes(telemetry.memory.swapUsedBytes)} / ${Fmt.bytes(telemetry.memory.swapTotalBytes)}")
@@ -361,21 +364,12 @@ object ShareExport {
             appendLine("Uptime: ${Fmt.durationMinutes((telemetry.uptimeSeconds / 60).toInt())}")
             appendLine()
         }
-        if (stress != null) {
-            appendLine("[STABILITY LAB]")
-            appendLine("Duration: ${stress.durationSec}s · Verdict: ${stress.verdict}")
-            appendLine("Peak clock: ${Fmt.freqLabel(stress.peakFreqMhz)} · Sustained: ${Fmt.freqLabel(stress.sustainedFreqMhz)} (${stress.sustainedPercent}% of peak)")
-            appendLine("Average load: ${Fmt.percent(stress.avgLoadPercent, 1)} · Peak temp: ${stress.peakTempC?.let { Fmt.tempC(it, 1) } ?: "—"} · Rise: ${stress.tempRiseC?.let { String.format(Locale.US, "%.1f°C", it) } ?: "—"}")
-            appendLine(stress.detail)
-            appendLine()
-        }
         appendLine("— Silicon")
     }
 
     fun buildReportJson(
         hardware: HardwareInfo?,
         telemetry: TelemetrySnapshot?,
-        stress: StressResult? = null,
         generatedAtMs: Long = System.currentTimeMillis(),
     ): String = buildString {
         append("{\n")
@@ -416,13 +410,15 @@ object ShareExport {
             append("  \"hardware\": null,\n")
         }
         if (telemetry != null) {
+            val loadKnown = telemetry.cpu.supported
             append("  \"telemetry\": {\n")
             append("    \"timestampMs\": ${telemetry.timeMs},\n")
-            append("    \"cpuPercent\": ${jsonNum(telemetry.cpu.totalPercent)},\n")
+            append("    \"cpuPercent\": ${if (loadKnown) jsonNum(telemetry.cpu.totalPercent) else "null"},\n")
             append("    \"avgFreqMhz\": ${telemetry.cpu.avgFreqMhz},\n")
             append("    \"cores\": [\n")
             telemetry.cpu.cores.forEachIndexed { i, core ->
-                append("      {\"index\": ${core.index}, \"tier\": ${json(core.tier.label)}, \"usagePercent\": ${jsonNum(core.usagePercent)}, \"freqMhz\": ${core.freqMhz}, \"maxFreqMhz\": ${core.maxFreqMhz}, \"governor\": ${json(core.governor ?: "")}}")
+                val usage = if (loadKnown) jsonNum(core.usagePercent) else "null"
+                append("      {\"index\": ${core.index}, \"tier\": ${json(core.tier.label)}, \"usagePercent\": $usage, \"freqMhz\": ${core.freqMhz}, \"maxFreqMhz\": ${core.maxFreqMhz}, \"governor\": ${json(core.governor ?: "")}}")
                 append(if (i < telemetry.cpu.cores.lastIndex) ",\n" else "\n")
             }
             append("    ],\n")
@@ -432,29 +428,9 @@ object ShareExport {
             append("    \"network\": {\"transport\": ${json(telemetry.network.transport)}, \"wifiStandard\": ${json(telemetry.network.wifiStandard ?: "")}, \"wifiBand\": ${json(telemetry.network.wifiBand ?: "")}, \"wifiRssiDbm\": ${telemetry.network.wifiRssiDbm ?: "null"}, \"ipAddress\": ${json(telemetry.network.ipAddress ?: "")}, \"rxBytesPerSec\": ${jsonNum(telemetry.network.rxBytesPerSec)}, \"txBytesPerSec\": ${jsonNum(telemetry.network.txBytesPerSec)}},\n")
             append("    \"storage\": {\"totalBytes\": ${telemetry.storage.totalBytes}, \"freeBytes\": ${telemetry.storage.freeBytes}},\n")
             append("    \"uptimeSeconds\": ${telemetry.uptimeSeconds}\n")
-            append("  },\n")
-        } else {
-            append("  \"telemetry\": null,\n")
-        }
-        if (stress != null) {
-            append("  \"stress\": {\n")
-            append("    \"durationSec\": ${stress.durationSec},\n")
-            append("    \"verdict\": ${json(stress.verdict)},\n")
-            append("    \"peakFreqMhz\": ${stress.peakFreqMhz},\n")
-            append("    \"sustainedFreqMhz\": ${stress.sustainedFreqMhz},\n")
-            append("    \"sustainedPercent\": ${stress.sustainedPercent},\n")
-            append("    \"avgLoadPercent\": ${jsonNum(stress.avgLoadPercent)},\n")
-            append("    \"peakTempC\": ${stress.peakTempC?.let { jsonNum(it) } ?: "null"},\n")
-            append("    \"tempRiseC\": ${stress.tempRiseC?.let { jsonNum(it) } ?: "null"},\n")
-            append("    \"samples\": [\n")
-            stress.samples.forEachIndexed { i, p ->
-                append("      {\"t\": ${jsonNum(p.tSec)}, \"load\": ${jsonNum(p.loadPercent)}, \"avgMhz\": ${p.avgFreqMhz}, \"maxMhz\": ${p.maxFreqMhz}, \"topMhz\": ${p.topFreqMhz}, \"tempC\": ${p.tempC?.let { jsonNum(it) } ?: "null"}}")
-                append(if (i < stress.samples.lastIndex) ",\n" else "\n")
-            }
-            append("    ]\n")
             append("  }\n")
         } else {
-            append("  \"stress\": null\n")
+            append("  \"telemetry\": null\n")
         }
         append("}\n")
     }

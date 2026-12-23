@@ -17,8 +17,9 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Quick Settings tile that shows a compact live CPU / temperature summary while
- * the shade is open and opens Silicon on tap. Everything is read locally.
+ * Quick Settings tile that shows a compact live temperature, battery and (where
+ * Android exposes it) CPU load summary while the shade is open and opens Silicon on tap.
+ * Everything is read locally.
  */
 class SiliconTileService : TileService() {
 

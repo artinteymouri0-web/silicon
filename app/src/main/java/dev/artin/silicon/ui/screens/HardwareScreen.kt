@@ -28,10 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +43,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.artin.silicon.MonitorUiState
-import dev.artin.silicon.StressUiState
 import dev.artin.silicon.core.Fmt
 import dev.artin.silicon.core.ShareExport
 import dev.artin.silicon.core.SocBrand
@@ -56,7 +51,6 @@ import dev.artin.silicon.data.BatteryInfo
 import dev.artin.silicon.data.CoreTier
 import dev.artin.silicon.data.CpuClusterSummary
 import dev.artin.silicon.data.DisplayInfo
-import dev.artin.silicon.data.GpuRuntime
 import dev.artin.silicon.data.HardwareInfo
 import dev.artin.silicon.data.MemoryStats
 import dev.artin.silicon.data.StorageInfo
@@ -73,7 +67,6 @@ import dev.artin.silicon.ui.components.SectionHeader
 import dev.artin.silicon.ui.components.Panel
 import dev.artin.silicon.ui.components.Pill
 import dev.artin.silicon.ui.components.ShimmerBox
-import dev.artin.silicon.ui.components.StressLabDialog
 import dev.artin.silicon.ui.components.UsageBar
 import dev.artin.silicon.ui.components.chipPalette
 import dev.artin.silicon.ui.icons.SiIcons
@@ -91,10 +84,6 @@ fun HardwareScreen(
     state: MonitorUiState,
     onReplayTour: () -> Unit,
     modifier: Modifier = Modifier,
-    stress: StressUiState = StressUiState(),
-    onStartStress: (Int) -> Unit = {},
-    onStopStress: () -> Unit = {},
-    onResetStress: (Int) -> Unit = {},
     onOpenWidgetPreview: () -> Unit = {},
     onMessage: (String) -> Unit = {},
 ) {
@@ -102,7 +91,6 @@ fun HardwareScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
-    var showStressLab by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -155,7 +143,7 @@ fun HardwareScreen(
             item(key = "chip") {
                 ChipHeroCard(
                     hardware = hw,
-                    cpuLoad = state.telemetry?.cpu?.totalPercent ?: 0f,
+                    cpuLoad = state.telemetry?.cpu?.takeIf { it.supported }?.totalPercent,
                     peakTemp = state.telemetry?.temperatures?.peakC
                         ?: state.telemetry?.battery?.temperatureC,
                     throttled = state.thermalInsights.throttled,
@@ -168,23 +156,12 @@ fun HardwareScreen(
                     modifier = Modifier.padding(horizontal = Space.gutter),
                 )
             }
-            item(key = "lab") {
-                StabilityLabCard(
-                    stress = stress,
-                    onOpen = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        showStressLab = true
-                    },
-                    modifier = Modifier.padding(horizontal = Space.gutter),
-                )
-            }
             item(key = "cpu") {
                 ProcessorCard(hardware = hw, modifier = Modifier.padding(horizontal = Space.gutter))
             }
             item(key = "gpu") {
                 GraphicsCard(
                     hardware = hw,
-                    gpuRuntime = state.telemetry?.gpu,
                     modifier = Modifier.padding(horizontal = Space.gutter),
                 )
             }
@@ -222,9 +199,9 @@ fun HardwareScreen(
                     onReport = { json ->
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         val content = if (json) {
-                            ShareExport.buildReportJson(hw, state.telemetry, stress.result)
+                            ShareExport.buildReportJson(hw, state.telemetry)
                         } else {
-                            ShareExport.buildReportText(hw, state.telemetry, stress.result)
+                            ShareExport.buildReportText(hw, state.telemetry)
                         }
                         val result = ShareExport.shareReport(
                             context = context,
@@ -266,16 +243,6 @@ fun HardwareScreen(
         }
     }
 
-    if (showStressLab) {
-        StressLabDialog(
-            state = stress,
-            onStart = onStartStress,
-            onStop = onStopStress,
-            onReset = onResetStress,
-            onDismiss = { showStressLab = false },
-        )
-    }
-
 }
 
 @Composable
@@ -312,7 +279,7 @@ private fun HardwareHeader(
 @Composable
 private fun ChipHeroCard(
     hardware: HardwareInfo,
-    cpuLoad: Float,
+    cpuLoad: Float?,
     peakTemp: Float?,
     throttled: Boolean,
     modifier: Modifier = Modifier,
@@ -322,7 +289,7 @@ private fun ChipHeroCard(
     val dark = isDarkUi()
     val soc = hardware.soc
     val palette = chipPalette(soc.brand)
-    val load = cpuLoad.coerceIn(0f, 100f)
+    val load = cpuLoad?.coerceIn(0f, 100f)
 
     Panel(
         modifier = modifier.fillMaxWidth(),
@@ -347,7 +314,7 @@ private fun ChipHeroCard(
             )
             ChipHero(
                 soc = soc,
-                loadPercent = load,
+                loadPercent = load ?: 0f,
                 tempC = peakTemp,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -357,9 +324,9 @@ private fun ChipHeroCard(
             points = listOf(
                 DataPoint(
                     label = "CPU load",
-                    value = "${load.roundToInt()}",
-                    unit = "%",
-                    valueColor = loadColor(load),
+                    value = load?.let { it.roundToInt().toString() } ?: "—",
+                    unit = if (load != null) "%" else null,
+                    valueColor = load?.let { loadColor(it) } ?: scheme.onSurfaceVariant,
                 ),
                 DataPoint(
                     label = "Thermal",
@@ -408,7 +375,11 @@ private fun ChipHeroCard(
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    text = "Drag to tilt · glow tracks live load and heat",
+                    text = if (load != null) {
+                        "Drag to tilt · glow tracks live load and heat"
+                    } else {
+                        "Drag to tilt · glow follows chip temperature"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -427,48 +398,6 @@ private fun ChipHeroCard(
     }
 }
 
-
-@Composable
-private fun StabilityLabCard(
-    stress: StressUiState,
-    onOpen: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val result = stress.result
-    Panel(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(Space.lg),
-    ) {
-        SectionHeader(
-            title = "Stability lab",
-            meta = when {
-                stress.running -> "Running · ${stress.points.size} samples"
-                result != null -> "Last score ${result.sustainedPercent}%"
-                else -> "Idle"
-            },
-            metaColor = if (stress.running) Metric.colors.danger else scheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(Space.xs))
-        Text(
-            text = if (result != null) {
-                "${result.verdict} · ${result.sustainedPercent}% sustained clock"
-            } else {
-                "Saturate every core and watch clocks, heat and throttling."
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(Space.md))
-        ActionButton(
-            text = if (result != null || stress.running) "Open stability lab" else "Open stress test",
-            icon = SiIcons.FlaskConical,
-            tone = ButtonTone.TONAL,
-            onClick = onOpen,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
 
 @Composable
 private fun ShareExportCard(
@@ -700,11 +629,8 @@ private fun ClusterRow(cluster: CpuClusterSummary) {
 @Composable
 private fun GraphicsCard(
     hardware: HardwareInfo,
-    gpuRuntime: GpuRuntime?,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val m = Metric.colors
     val gpuName = hardware.soc.gpuName ?: hardware.gpu.renderer ?: "Graphics processor"
 
     SpecCard(
@@ -712,27 +638,6 @@ private fun GraphicsCard(
         subtitle = gpuName,
         modifier = modifier,
     ) {
-        DataStrip(
-            points = listOf(
-                DataPoint(
-                    label = "Clock",
-                    value = gpuRuntime?.freqMhz?.let { Fmt.gigahertzValue(it) } ?: "—",
-                    unit = if ((gpuRuntime?.freqMhz ?: 0) > 0) "GHz" else null,
-                    valueColor = m.gpu,
-                ),
-                DataPoint(
-                    label = "Load",
-                    value = gpuRuntime?.loadPercent?.let { it.roundToInt().toString() } ?: "—",
-                    unit = if (gpuRuntime?.loadPercent != null) "%" else null,
-                ),
-                DataPoint(
-                    label = "Max clock",
-                    value = gpuRuntime?.maxFreqMhz?.let { Fmt.gigahertzValue(it) } ?: "—",
-                    unit = if ((gpuRuntime?.maxFreqMhz ?: 0) > 0) "GHz" else null,
-                ),
-            ),
-        )
-        Spacer(Modifier.height(Space.sm))
         InfoRow("GPU", hardware.soc.gpuName ?: "Not identified")
         InfoRow(
             label = "OpenGL renderer",
@@ -746,14 +651,6 @@ private fun GraphicsCard(
             label = "OpenGL ES",
             value = hardware.gpu.glVersion?.takeIf { it.isNotBlank() } ?: "Not readable",
         )
-        if (gpuRuntime?.freqMhz == null) {
-            Spacer(Modifier.height(Space.sm))
-            Text(
-                text = "Live GPU clocks appear when the kernel exposes KGSL or devfreq nodes readable by Silicon.",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
-                color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
-            )
-        }
     }
 }
 

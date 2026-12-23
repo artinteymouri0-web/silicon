@@ -90,12 +90,6 @@ data class NetworkInfo(
     val ipAddress: String? = null,
 )
 
-data class GpuRuntime(
-    val freqMhz: Int? = null,
-    val maxFreqMhz: Int? = null,
-    val loadPercent: Float? = null,
-)
-
 data class StorageInfo(
     val totalBytes: Long = 0,
     val freeBytes: Long = 0,
@@ -111,7 +105,6 @@ data class TelemetrySnapshot(
     val temperatures: Temperatures,
     val battery: BatteryInfo,
     val network: NetworkInfo,
-    val gpu: GpuRuntime,
     val storage: StorageInfo,
     val uptimeSeconds: Long,
 )
@@ -124,7 +117,8 @@ data class History(
     val netTx: List<Float> = emptyList(),
 ) {
     fun push(snapshot: TelemetrySnapshot, cap: Int = 72): History = History(
-        cpu = (cpu + snapshot.cpu.totalPercent).takeLast(cap),
+        // Never record placeholder zeros when /proc/stat is hidden from the app.
+        cpu = if (snapshot.cpu.supported) (cpu + snapshot.cpu.totalPercent).takeLast(cap) else emptyList(),
         memory = (memory + snapshot.memory.usedPercent).takeLast(cap),
         temp = (temp + (snapshot.temperatures.peakC ?: snapshot.battery.temperatureC ?: 0f)).takeLast(cap),
         netRx = (netRx + snapshot.network.rxBytesPerSec).takeLast(cap),

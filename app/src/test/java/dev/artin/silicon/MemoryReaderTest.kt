@@ -1,7 +1,6 @@
 package dev.artin.silicon.data
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MemoryReaderTest {
@@ -73,11 +72,4 @@ class MemoryReaderTest {
         assertEquals(0f, StorageInfo(totalBytes = 0L, freeBytes = 0L).usedPercent, 0.001f)
     }
 
-    @Test
-    fun gpuRuntime_defaultsAreUnknown() {
-        val runtime = GpuRuntime()
-        assertNull(runtime.freqMhz)
-        assertNull(runtime.maxFreqMhz)
-        assertNull(runtime.loadPercent)
-    }
 }

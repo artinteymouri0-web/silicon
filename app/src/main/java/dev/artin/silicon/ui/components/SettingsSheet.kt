@@ -248,7 +248,7 @@ fun SettingsDialog(
                 )
                 Spacer(Modifier.height(Space.sm))
                 Text(
-                    text = "The tile shows live CPU load and temperature while the quick panel is open. Long-press the Silicon tile in Quick Settings to move or remove it.",
+                    text = "The tile shows live temperature, battery and CPU load where Android exposes it while the quick panel is open. Long-press the Silicon tile in Quick Settings to move or remove it.",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
                     color = scheme.onSurfaceVariant,
                 )

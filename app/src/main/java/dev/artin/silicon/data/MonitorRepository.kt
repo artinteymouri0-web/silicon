@@ -30,7 +30,6 @@ internal class MonitorRepository(private val app: Application) {
             rawTemps.copy(batteryC = batteryC, peakC = peak)
         }
         val network = networkReader.read()
-        val gpu = gpuReader.readRuntime()
         val storage = StorageReader.read()
         return TelemetrySnapshot(
             timeMs = System.currentTimeMillis(),
@@ -39,7 +38,6 @@ internal class MonitorRepository(private val app: Application) {
             temperatures = temps,
             battery = battery,
             network = network,
-            gpu = gpu,
             storage = storage,
             uptimeSeconds = SystemClock.elapsedRealtime() / 1000L,
         )

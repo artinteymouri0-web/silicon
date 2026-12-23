@@ -36,30 +36,34 @@ internal class CpuReader {
     }
 
     fun read(): CpuReading {
+        // /proc/stat is hidden from third-party apps on modern Android, so treat
+        // utilisation as optional and still collect every readable clock. Returning
+        // early here used to hide valid core frequencies behind the 0% gauge.
         val stats = readProcStat()
-        if (stats == null) {
-            return CpuReading(0f, emptyList(), 0, null, false)
-        }
+        val loadSupported = stats != null
 
-        val (total, idle) = stats.total
-        val totalPercent = if (prevTotal == 0L) {
-            sinceBootPercent(idle, total)
-        } else {
-            deltaPercent(prevIdle, prevTotal, idle, total)
+        var totalPercent = 0f
+        if (stats != null) {
+            val (total, idle) = stats.total
+            totalPercent = if (prevTotal == 0L) {
+                sinceBootPercent(idle, total)
+            } else {
+                deltaPercent(prevIdle, prevTotal, idle, total)
+            }.coerceIn(0f, 100f)
+            prevTotal = total
+            prevIdle = idle
         }
-        prevTotal = total
-        prevIdle = idle
 
         val cores = ArrayList<CoreReading>(coreCount)
         for (i in 0 until coreCount) {
-            val stat = stats.cores[i]
+            val stat = stats?.cores?.get(i)
             val usage = if (stat == null) 0f else {
                 val totalTicks = stat.first
                 val idleTicks = stat.second
                 val prev = prevCore[i]
                 if (prev == null) sinceBootPercent(idleTicks, totalTicks)
                 else deltaPercent(prev.first, prev.second, idleTicks, totalTicks)
-            }
+            }.coerceIn(0f, 100f)
             // Store as (idle, total) so the next delta reads the same order.
             if (stat != null) prevCore[i] = stat.second to stat.first
 
@@ -79,7 +83,7 @@ internal class CpuReader {
 
             cores += CoreReading(
                 index = i,
-                usagePercent = usage.coerceIn(0f, 100f),
+                usagePercent = usage,
                 freqMhz = curMhz,
                 minFreqMhz = minMhz,
                 maxFreqMhz = maxMhz,
@@ -93,11 +97,11 @@ internal class CpuReader {
         val avgFreq = if (activeFreqs.isEmpty()) 0 else activeFreqs.average().toInt()
 
         return CpuReading(
-            totalPercent = totalPercent.coerceIn(0f, 100f),
+            totalPercent = totalPercent,
             cores = cores,
             avgFreqMhz = avgFreq,
-            loadAvg = readLoadAvg(),
-            supported = true,
+            loadAvg = if (loadSupported) readLoadAvg() else null,
+            supported = loadSupported,
         )
     }
 

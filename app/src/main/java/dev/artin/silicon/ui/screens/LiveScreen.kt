@@ -294,88 +294,154 @@ private fun CpuHero(
         )
         Spacer(Modifier.height(Space.md))
 
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            val gaugeSize = (maxWidth - 132.dp).coerceIn(172.dp, 254.dp)
-            val flankWidth = ((maxWidth - gaugeSize) / 2f).coerceAtLeast(52.dp)
-            Row(
+        if (cpu.supported) {
+            BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                contentAlignment = Alignment.Center,
             ) {
-                FlankStat(
-                    modifier = Modifier.width(flankWidth),
-                    value = if (temp != null) Fmt.tempShort(temp, 1) else "—",
-                    label = "Temp",
-                    valueColor = if (temp != null) tempColor(temp) else scheme.onSurfaceVariant,
-                )
-                MetricGauge(
-                    percent = cpu.totalPercent,
-                    color = primary,
-                    bright = bright,
-                    modifier = Modifier.size(gaugeSize),
-                    strokeWidth = 9.dp,
+                val gaugeSize = (maxWidth - 132.dp).coerceIn(172.dp, 254.dp)
+                val flankWidth = ((maxWidth - gaugeSize) / 2f).coerceAtLeast(52.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Overline("CPU load", color = scheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.Bottom) {
+                    FlankStat(
+                        modifier = Modifier.width(flankWidth),
+                        value = if (temp != null) Fmt.tempShort(temp, 1) else "—",
+                        label = "Temp",
+                        valueColor = if (temp != null) tempColor(temp) else scheme.onSurfaceVariant,
+                    )
+                    MetricGauge(
+                        percent = cpu.totalPercent,
+                        color = primary,
+                        bright = bright,
+                        modifier = Modifier.size(gaugeSize),
+                        strokeWidth = 9.dp,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Overline("CPU load", color = scheme.onSurfaceVariant)
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = cpu.totalPercent.roundToInt().toString(),
+                                    style = MaterialTheme.typography.displayLarge.copy(
+                                        fontSize = if (gaugeSize < 205.dp) 38.sp else 46.sp,
+                                        lineHeight = if (gaugeSize < 205.dp) 42.sp else 50.sp,
+                                    ),
+                                    color = scheme.onSurface,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = "%",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = scheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 1.dp, bottom = if (gaugeSize < 205.dp) 4.dp else 6.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
                             Text(
-                                text = cpu.totalPercent.roundToInt().toString(),
-                                style = MaterialTheme.typography.displayLarge.copy(
-                                    fontSize = if (gaugeSize < 205.dp) 38.sp else 46.sp,
-                                    lineHeight = if (gaugeSize < 205.dp) 42.sp else 50.sp,
-                                ),
-                                color = scheme.onSurface,
+                                text = cpu.loadAvg?.let { String.format(Locale.US, "load avg %.2f", it) }
+                                    ?: (if (cores.isNotEmpty()) "${cores.size} cores" else "—"),
+                                style = DataText.tiny,
+                                color = scheme.onSurfaceVariant,
                                 maxLines = 1,
                             )
-                            Text(
-                                text = "%",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = scheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 1.dp, bottom = if (gaugeSize < 205.dp) 4.dp else 6.dp),
-                            )
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = cpu.loadAvg?.let { String.format(Locale.US, "load avg %.2f", it) }
-                                ?: (if (cores.isNotEmpty()) "${cores.size} cores" else "—"),
-                            style = DataText.tiny,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
                     }
+                    FlankStat(
+                        modifier = Modifier.width(flankWidth),
+                        value = Fmt.gigahertzValue(cpu.avgFreqMhz),
+                        label = "Avg GHz",
+                        valueColor = scheme.onSurface,
+                    )
                 }
-                FlankStat(
-                    modifier = Modifier.width(flankWidth),
-                    value = Fmt.gigahertzValue(cpu.avgFreqMhz),
-                    label = "Avg GHz",
-                    valueColor = scheme.onSurface,
+            }
+
+            Spacer(Modifier.height(Space.md))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Overline("Utilisation · 60 s")
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "avg ${Fmt.percent(avgLoad)}",
+                    style = DataText.tiny,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(Space.xs))
+            Sparkline(
+                values = history.cpu,
+                color = m.cpu,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                maxValue = 100f,
+                minValue = 0f,
+                fill = true,
+            )
+        } else {
+            // /proc/stat is hidden from third-party apps on modern Android. Never
+            // render a fake 0% gauge or a flat history line; show what is real.
+            val maxClock = cores.maxOfOrNull { it.maxFreqMhz }?.takeIf { it > 0 } ?: 0
+            val onlineCores = cores.count { it.online }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(scheme.surfaceContainerHigh.copy(alpha = 0.42f))
+                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = Space.md, vertical = Space.md),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(m.warning),
+                    )
+                    Spacer(Modifier.width(Space.sm))
+                    Text(
+                        text = "Live CPU load isn't exposed",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = scheme.onSurface,
+                    )
+                }
+                Text(
+                    text = "Android hides /proc/stat from third-party apps on this device, so utilisation can't be measured without root. Clocks, core count and temperatures are still read live where the kernel exposes them.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp),
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(Space.md))
+            DataStrip(
+                points = listOf(
+                    DataPoint(
+                        label = "Avg clock",
+                        value = if (cpu.avgFreqMhz > 0) Fmt.gigahertzValue(cpu.avgFreqMhz) else "—",
+                        unit = if (cpu.avgFreqMhz > 0) "GHz" else null,
+                    ),
+                    DataPoint(
+                        label = "Max clock",
+                        value = if (maxClock > 0) Fmt.gigahertzValue(maxClock) else "—",
+                        unit = if (maxClock > 0) "GHz" else null,
+                    ),
+                    DataPoint(
+                        label = "Temp",
+                        value = if (temp != null) Fmt.trimFloat(temp, 1) else "—",
+                        unit = if (temp != null) "°C" else null,
+                        valueColor = tempColor(temp),
+                    ),
+                ),
+            )
+            if (cores.isNotEmpty()) {
+                Spacer(Modifier.height(Space.sm))
+                Text(
+                    text = "$onlineCores of ${cores.size} cores online" +
+                        if (cpu.avgFreqMhz > 0) " · clocks read from cpufreq" else "",
+                    style = DataText.tiny,
+                    color = scheme.onSurfaceVariant,
                 )
             }
         }
-
-        Spacer(Modifier.height(Space.md))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Overline("Utilisation · 60 s")
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "avg ${Fmt.percent(avgLoad)}",
-                style = DataText.tiny,
-                color = scheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(Space.xs))
-        Sparkline(
-            values = history.cpu,
-            color = m.cpu,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            maxValue = 100f,
-            minValue = 0f,
-            fill = true,
-        )
     }
 }
 
@@ -425,10 +491,14 @@ private fun CoreActivityPanel(
     }
     var selectedCore by remember { mutableStateOf<CoreReading?>(null) }
 
+    val loadKnown = snapshot.cpu.supported
     Panel(contentPadding = PaddingValues(Space.lg)) {
         SectionHeader(
             title = "Core activity",
-            meta = if (topFreq > 0) "up to ${Fmt.freqLabel(topFreq)}" else "${cores.size} cores",
+            meta = when {
+                topFreq > 0 -> "up to ${Fmt.freqLabel(topFreq)}"
+                else -> "${cores.size} cores"
+            },
         )
         Spacer(Modifier.height(Space.md))
         if (cores.isEmpty()) {
@@ -467,6 +537,7 @@ private fun CoreActivityPanel(
                                 row.forEach { core ->
                                     CoreTile(
                                         core = core,
+                                        usageAvailable = loadKnown,
                                         selected = selectedCore?.index == core.index,
                                         onClick = { selectedCore = core },
                                         modifier = Modifier.weight(1f),
@@ -480,7 +551,11 @@ private fun CoreActivityPanel(
             }
             Spacer(Modifier.height(Space.sm))
             Text(
-                text = "Tap a core to inspect its clock range and governor.",
+                text = if (loadKnown) {
+                    "Tap a core to inspect its clock range and governor."
+                } else {
+                    "Per-core load is hidden on this device; tap a core for its clock range and governor."
+                },
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
                 color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
             )
@@ -488,7 +563,11 @@ private fun CoreActivityPanel(
     }
 
     selectedCore?.let { core ->
-        CoreDetailDialog(core = core, onDismiss = { selectedCore = null })
+        CoreDetailDialog(
+            core = core,
+            usageAvailable = loadKnown,
+            onDismiss = { selectedCore = null },
+        )
     }
 }
 
@@ -500,13 +579,15 @@ private data class ClusterGroup(
 @Composable
 private fun CoreTile(
     core: CoreReading,
+    usageAvailable: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val offline = !core.online
-    val usageColor = if (offline) scheme.onSurfaceVariant.copy(alpha = 0.6f) else loadColor(core.usagePercent)
+    val showUsage = usageAvailable && !offline
+    val usageColor = if (!showUsage) scheme.onSurfaceVariant.copy(alpha = 0.6f) else loadColor(core.usagePercent)
     val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
@@ -530,18 +611,24 @@ private fun CoreTile(
             )
             Spacer(Modifier.weight(1f))
             Text(
-                text = if (offline) "off" else "${core.usagePercent.roundToInt()}%",
+                text = when {
+                    offline -> "off"
+                    !usageAvailable -> "on"
+                    else -> "${core.usagePercent.roundToInt()}%"
+                },
                 style = DataText.tiny.copy(fontWeight = FontWeight.SemiBold),
-                color = if (offline) scheme.onSurfaceVariant else if (core.usagePercent >= 70f) usageColor else scheme.onSurface,
+                color = if (showUsage && core.usagePercent >= 70f) usageColor else scheme.onSurfaceVariant,
                 maxLines = 1,
             )
         }
-        Spacer(Modifier.height(8.dp))
-        UsageBar(
-            fraction = if (offline) 0f else core.usagePercent / 100f,
-            color = usageColor,
-            height = 4.dp,
-        )
+        if (usageAvailable) {
+            Spacer(Modifier.height(8.dp))
+            UsageBar(
+                fraction = if (offline) 0f else core.usagePercent / 100f,
+                color = usageColor,
+                height = 4.dp,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             text = if (offline) "—" else "${Fmt.freqShort(core.freqMhz)}Hz",
@@ -555,6 +642,7 @@ private fun CoreTile(
 @Composable
 private fun CoreDetailDialog(
     core: CoreReading,
+    usageAvailable: Boolean,
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -564,7 +652,8 @@ private fun CoreDetailDialog(
         CoreTier.EFFICIENCY -> "Efficiency core"
         CoreTier.UNKNOWN -> "CPU core"
     }
-    val activeTint = if (core.online) loadColor(core.usagePercent) else scheme.onSurfaceVariant
+    val showUsage = usageAvailable && core.online
+    val activeTint = if (showUsage) loadColor(core.usagePercent) else scheme.onSurfaceVariant
     val span = (core.maxFreqMhz - core.minFreqMhz).coerceAtLeast(1)
     val position = ((core.freqMhz - core.minFreqMhz).toFloat() / span).coerceIn(0f, 1f)
     Dialog(onDismissRequest = onDismiss) {
@@ -602,17 +691,23 @@ private fun CoreDetailDialog(
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = if (core.online) "${core.usagePercent.roundToInt()}% load" else "Core offline",
+                    text = when {
+                        !core.online -> "Core offline"
+                        !usageAvailable -> "Load not exposed"
+                        else -> "${core.usagePercent.roundToInt()}% load"
+                    },
                     style = DataText.tiny,
                     color = activeTint,
                 )
             }
-            Spacer(Modifier.height(Space.sm))
-            UsageBar(
-                fraction = if (core.online) core.usagePercent / 100f else 0f,
-                color = activeTint,
-                height = 6.dp,
-            )
+            if (usageAvailable) {
+                Spacer(Modifier.height(Space.sm))
+                UsageBar(
+                    fraction = if (core.online) core.usagePercent / 100f else 0f,
+                    color = activeTint,
+                    height = 6.dp,
+                )
+            }
             Spacer(Modifier.height(Space.md))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Min", style = DataText.tiny, color = scheme.onSurfaceVariant)
