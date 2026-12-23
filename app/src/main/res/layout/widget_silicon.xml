@@ -105,7 +105,8 @@
                 android:includeFontPadding="false" />
         </LinearLayout>
 
-        <View
+        <!-- FrameLayout, not View: RemoteViews only inflates @RemoteView classes -->
+        <FrameLayout
             android:layout_width="1dp"
             android:layout_height="34dp"
             android:layout_marginStart="8dp"
