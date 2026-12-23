@@ -277,10 +277,10 @@ fun ShizukuGuideDialog(
                                     val forward = targetState > initialState
                                     val dir = if (forward) 1 else -1
                                     (slideInHorizontally(tween(440, easing = GuideEasing)) { full ->
-                                        full * 0.14f * dir
+                                        (full * 0.14f * dir).toInt()
                                     } + fadeIn(tween(300, delayMillis = 60))) togetherWith
                                         (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { full ->
-                                            -full * 0.10f * dir
+                                            (-full * 0.10f * dir).toInt()
                                         } + fadeOut(tween(180)))
                                 },
                                 contentAlignment = Alignment.TopStart,
