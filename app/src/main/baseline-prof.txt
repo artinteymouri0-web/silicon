@@ -1,5 +1,5 @@
-HSPLandroidx/compose/runtime/Recomposer;
-HSPLandroidx/compose/ui/platform/AndroidComposeView;
+Landroidx/compose/runtime/Recomposer;
+Landroidx/compose/ui/platform/AndroidComposeView;
 Ldev/artin/silicon/MainActivity;
 Ldev/artin/silicon/MonitorViewModel;
 Ldev/artin/silicon/ui/SiliconAppKt;
