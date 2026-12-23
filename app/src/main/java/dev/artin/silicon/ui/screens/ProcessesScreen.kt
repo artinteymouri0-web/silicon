@@ -86,6 +86,7 @@ import dev.artin.silicon.ui.components.Overline
 import dev.artin.silicon.ui.components.Panel
 import dev.artin.silicon.ui.components.Pill
 import dev.artin.silicon.ui.components.ShimmerBox
+import dev.artin.silicon.ui.components.ShizukuGuideDialog
 import dev.artin.silicon.ui.components.InfoRow
 import dev.artin.silicon.ui.components.DataPoint
 import dev.artin.silicon.ui.components.DataStrip
@@ -129,6 +130,7 @@ fun ProcessesScreen(
     var ascending by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<ProcessInfo?>(null) }
     var confirmKill by remember { mutableStateOf<ProcessInfo?>(null) }
+    var showShizukuGuide by rememberSaveable { mutableStateOf(false) }
 
     val filter = OwnerFilter.entries[filterIndex.coerceIn(0, OwnerFilter.entries.lastIndex)]
     val sort = SortKey.entries[sortIndex.coerceIn(0, SortKey.entries.lastIndex)]
@@ -206,6 +208,15 @@ fun ProcessesScreen(
                     )
                 }
                 IconActionButton(
+                    icon = SiIcons.Terminal,
+                    contentDescription = "How to connect Shizuku",
+                    onClick = { showShizukuGuide = true },
+                    tint = scheme.secondary,
+                    container = scheme.secondary.copy(alpha = 0.10f),
+                    borderColor = scheme.secondary.copy(alpha = 0.26f),
+                )
+                Spacer(Modifier.width(Space.sm))
+                IconActionButton(
                     icon = SiIcons.RefreshCw,
                     contentDescription = "Refresh process list",
                     onClick = onRefresh,
@@ -223,6 +234,7 @@ fun ProcessesScreen(
                     busy = monitor.accessBusy,
                     onGrant = onRequestShizuku,
                     onRecheck = onRecheckAccess,
+                    onOpenGuide = { showShizukuGuide = true },
                     modifier = Modifier.padding(horizontal = Space.gutter),
                 )
             }
@@ -438,6 +450,17 @@ fun ProcessesScreen(
             onDismiss = { confirmKill = null },
         )
     }
+
+    if (showShizukuGuide) {
+        ShizukuGuideDialog(
+            accessMode = monitor.accessMode,
+            shizukuRunning = monitor.shizukuRunning,
+            accessBusy = monitor.accessBusy,
+            onRequestShizuku = onRequestShizuku,
+            onRecheckAccess = onRecheckAccess,
+            onDismiss = { showShizukuGuide = false },
+        )
+    }
 }
 
 // ── Header pieces ────────────────────────────────────────────────────────────
@@ -457,6 +480,7 @@ private fun LimitedBanner(
     busy: Boolean,
     onGrant: () -> Unit,
     onRecheck: () -> Unit,
+    onOpenGuide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -476,7 +500,7 @@ private fun LimitedBanner(
                     text = if (shizukuRunning) {
                         "Grant Silicon shell access through Shizuku to see every process and stop apps reliably."
                     } else {
-                        "Android hides other apps' processes from unprivileged apps. Start Shizuku over wireless ADB debugging, then recheck."
+                        "Android hides other apps' processes from Silicon. Follow the short Shizuku setup to unlock every process and stop apps reliably."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
@@ -500,7 +524,11 @@ private fun LimitedBanner(
                         )
                     } else {
                         ActionButton(
-                            text = if (busy) "Checking…" else "Recheck access",
+                            text = "Setup guide",
+                            onClick = onOpenGuide,
+                        )
+                        ActionButton(
+                            text = if (busy) "Checking…" else "Recheck",
                             onClick = onRecheck,
                             icon = SiIcons.RefreshCw,
                             tone = ButtonTone.TONAL,

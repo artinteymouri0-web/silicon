@@ -260,10 +260,13 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun checkAccessQuietly() {
         val prev = Shell.currentMode
-        withContext(Dispatchers.IO) { Shell.refreshMode() }
-        val now = Shell.currentMode
-        if (now != prev) {
-            _ui.update { it.copy(accessMode = now, shizukuRunning = Shell.shizukuRunning()) }
+        val prevShizuku = _ui.value.shizukuRunning
+        val (now, shizuku) = withContext(Dispatchers.IO) {
+            Shell.refreshMode()
+            Shell.currentMode to Shell.shizukuRunning()
+        }
+        if (now != prev || shizuku != prevShizuku) {
+            _ui.update { it.copy(accessMode = now, shizukuRunning = shizuku) }
         }
     }
 
