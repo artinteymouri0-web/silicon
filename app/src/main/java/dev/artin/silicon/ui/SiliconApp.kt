@@ -59,6 +59,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.artin.silicon.MonitorViewModel
 import dev.artin.silicon.R
 import dev.artin.silicon.core.AppPrefs
+import dev.artin.silicon.ui.components.BatteryGuideDialog
+import dev.artin.silicon.ui.components.GpuBenchmarkDialog
 import dev.artin.silicon.ui.components.SettingsDialog
 import dev.artin.silicon.ui.components.SiliconDock
 import dev.artin.silicon.ui.components.SnackbarPill
@@ -99,6 +101,7 @@ fun SiliconApp(
     val context = LocalContext.current
     val appPrefs = prefs ?: remember(context) { AppPrefs(context) }
     val ui by vm.uiState.collectAsStateWithLifecycle()
+    val gpuBenchmark by vm.gpuBenchmark.collectAsStateWithLifecycle()
     val processes by vm.processState.collectAsStateWithLifecycle()
     val processExtras by vm.processExtras.collectAsStateWithLifecycle()
     // Kept as a State object (not read here) so 4 Hz network updates only recompose
@@ -156,6 +159,8 @@ fun SiliconApp(
     }
     var showWidgetDialog by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showGpuBenchmark by remember { mutableStateOf(false) }
+    var showBatteryGuide by remember { mutableStateOf(false) }
 
     val finishOnboarding: () -> Unit = {
         rawPrefs.edit().putBoolean(KEY_ONBOARDING_DONE, true).apply()
@@ -256,6 +261,7 @@ fun SiliconApp(
                             networkState = networkState,
                             onToggleLive = vm::toggleLive,
                             onOpenSettings = { showSettings = true },
+                            onOpenBatteryGuide = { showBatteryGuide = true },
                             modifier = Modifier.fillMaxSize(),
                         )
                         1 -> ProcessesScreen(
@@ -275,6 +281,8 @@ fun SiliconApp(
                             onReplayTour = { showOnboarding = true },
                             modifier = Modifier.fillMaxSize(),
                             onOpenWidgetPreview = { showWidgetDialog = true },
+                            onOpenGpuBenchmark = { showGpuBenchmark = true },
+                            onOpenBatteryGuide = { showBatteryGuide = true },
                             onMessage = vm::showMessage,
                         )
                     }
@@ -344,10 +352,24 @@ fun SiliconApp(
             onDismiss = { showSettings = false },
             onOpenWidgetPreview = { showWidgetDialog = true },
             onTempAlertsChange = onTempAlertsChange,
+            onOpenBatteryGuide = { showBatteryGuide = true },
             onAddQuickTile = {
                 requestQuickTile(context, vm::showMessage)
             },
         )
+    }
+
+    if (showGpuBenchmark) {
+        GpuBenchmarkDialog(
+            state = gpuBenchmark,
+            onStart = vm::startGpuBenchmark,
+            onStop = vm::stopGpuBenchmark,
+            onDismiss = { if (!gpuBenchmark.running) showGpuBenchmark = false },
+        )
+    }
+
+    if (showBatteryGuide) {
+        BatteryGuideDialog(onDismiss = { showBatteryGuide = false })
     }
 
     if (showWidgetDialog) {

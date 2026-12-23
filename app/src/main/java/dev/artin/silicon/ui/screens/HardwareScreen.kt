@@ -85,6 +85,8 @@ fun HardwareScreen(
     onReplayTour: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenWidgetPreview: () -> Unit = {},
+    onOpenGpuBenchmark: () -> Unit = {},
+    onOpenBatteryGuide: () -> Unit = {},
     onMessage: (String) -> Unit = {},
 ) {
     val hw = state.hardware
@@ -162,6 +164,7 @@ fun HardwareScreen(
             item(key = "gpu") {
                 GraphicsCard(
                     hardware = hw,
+                    onBenchmark = onOpenGpuBenchmark,
                     modifier = Modifier.padding(horizontal = Space.gutter),
                 )
             }
@@ -182,6 +185,7 @@ fun HardwareScreen(
             item(key = "battery") {
                 BatterySpecCard(
                     battery = state.telemetry?.battery,
+                    onOpenBatteryGuide = onOpenBatteryGuide,
                     modifier = Modifier.padding(horizontal = Space.gutter),
                 )
             }
@@ -630,8 +634,10 @@ private fun ClusterRow(cluster: CpuClusterSummary) {
 private fun GraphicsCard(
     hardware: HardwareInfo,
     modifier: Modifier = Modifier,
+    onBenchmark: () -> Unit = {},
 ) {
     val gpuName = hardware.soc.gpuName ?: hardware.gpu.renderer ?: "Graphics processor"
+    val scheme = MaterialTheme.colorScheme
 
     SpecCard(
         title = "Graphics",
@@ -650,6 +656,20 @@ private fun GraphicsCard(
         InfoRow(
             label = "OpenGL ES",
             value = hardware.gpu.glVersion?.takeIf { it.isNotBlank() } ?: "Not readable",
+        )
+        Spacer(Modifier.height(Space.md))
+        ActionButton(
+            text = "Run GPU benchmark",
+            icon = SiIcons.Gauge,
+            tone = ButtonTone.TONAL,
+            onClick = onBenchmark,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Renders meshes with growing vertex counts, measures FPS, and skips the tier predicted to crash the GPU.",
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
+            color = scheme.onSurfaceVariant,
         )
     }
 }
@@ -780,6 +800,7 @@ private fun SoftwareCard(
 private fun BatterySpecCard(
     battery: BatteryInfo?,
     modifier: Modifier = Modifier,
+    onOpenBatteryGuide: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     SpecCard(
@@ -806,6 +827,14 @@ private fun BatterySpecCard(
             )
             InfoRow("Plug", battery.plugType)
         }
+        Spacer(Modifier.height(Space.md))
+        ActionButton(
+            text = "Battery optimization guide",
+            icon = SiIcons.Power,
+            tone = ButtonTone.TONAL,
+            onClick = onOpenBatteryGuide,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

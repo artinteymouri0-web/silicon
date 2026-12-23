@@ -63,6 +63,16 @@ shows the real numbers, and tells you honestly when a value is unavailable.
 - **Share & export** — renders an offline 1080×1350 spec card (PNG via a local
   FileProvider) and full text/JSON system reports covering hardware and live telemetry,
   marking hidden CPU load as unavailable instead of `0%`.
+- **GPU vertex benchmark** — renders off-screen OpenGL ES 2.0 meshes with growing vertex
+  counts, measures delivered FPS with `glFinish`, and reports real frame times. Four cheap
+  probes feed a conservative crash-threshold estimate from frame-time scaling and available
+  memory; risky tiers above that estimate are listed as skipped and never submitted.
+  Devices without an off-screen GL context get an honest unavailable message.
+- **Battery-optimization guide** — a four-step full-screen guide explaining Power →
+  **No restrictions** for Silicon, with OEM-specific routes for Xiaomi/HyperOS, Samsung
+  One UI, OPPO/ColorOS, OnePlus, realme, vivo/iQOO, Huawei/Honor and stock Android. It
+  resolves and opens the closest OEM battery page automatically, then rechecks live
+  Android battery-optimization and background-restriction status when you return.
 - **Themes & accessibility** — dark **Obsidian lab** (optional true-black AMOLED),
   light **titanium**, system theme mode and optional Material You dynamic color. Space
   Grotesk for display, Inter for copy, JetBrains Mono for data. Information surfaces use
@@ -79,7 +89,7 @@ shows the real numbers, and tells you honestly when a value is unavailable.
 | --- | --- |
 | **Live** | CPU hero gauge with flanking temperature and average clock plus a utilisation sparkline when `/proc/stat` is readable; otherwise an honest unavailable note with live clocks, temperature and core count. Per-core tiles, memory segments, thermal sensors, battery, and a 4 Hz network panel with smoothly scrolling traces. |
 | **Processes** | Searchable, sortable process table with access-tier pill (Root / Shizuku / Limited), process detail sheet and stop confirmation. The supervisor process loop only runs while this tab is visible. |
-| **Hardware** | Interactive 3D chip (drag to tilt; glow follows load where exposed and chip temperature), quick specs, Processor (clusters + governors + ISA extensions), Graphics identity (GPU model, OpenGL renderer/vendor/version), Memory & Storage, Display, Software, Battery & power, plus Share & export actions. Missing values show `—`. |
+| **Hardware** | Interactive 3D chip (drag to tilt; glow follows load where exposed and chip temperature), quick specs, Processor (clusters + governors + ISA extensions), Graphics identity (GPU model, OpenGL renderer/vendor/version) with the GPU vertex benchmark, Memory & Storage, Display, Software, Battery & power with the battery-optimization guide, plus Share & export actions. Missing values show `—`. |
 
 ### Beyond the app
 
@@ -93,7 +103,8 @@ shows the real numbers, and tells you honestly when a value is unavailable.
 - **Launcher shortcuts** — static long-press shortcuts for Live, Processes, Hardware and
   Replay tour. Debug builds use the `.debug` package so both can be installed together.
 - **Settings** — open from the sliders button on the Live header: theme mode, AMOLED
-  black, dynamic color, weather-free thermal alerts and threshold, widget preview, tile.
+  black, dynamic color, weather-free thermal alerts and threshold, battery guide, widget
+  preview, tile.
 
 ### Privacy model
 
@@ -172,6 +183,8 @@ app/src/main/java/dev/artin/silicon/
 │   ├── ShareExport.kt         spec-card renderer + text/JSON reports
 │   ├── SoC.kt                 SoC database and GPU renderer string parsing
 │   ├── Shell.kt               root → Shizuku → limited command bridge
+│   ├── BatteryOemProfile.kt   OEM battery routes and Power → No restrictions copy
+│   ├── BatteryPowerCenter.kt  live battery status + OEM settings routing
 │   └── AppIconCache.kt        process label / launcher icon cache
 ├── widget/
 │   ├── WidgetUpdater.kt       4×2 RemoteViews widget + sampler + provider
@@ -183,6 +196,8 @@ app/src/main/java/dev/artin/silicon/
 │   ├── BatteryReader.kt        sticky battery intent
 │   ├── NetworkReader.kt        traffic stats, Wi-Fi link info
 │   ├── GpuReader.kt            GL renderer / vendor / version identity
+│   ├── GpuBenchmarkModels.kt   vertex ladder, tier results and crash estimator
+│   ├── GpuBenchmarkRunner.kt   off-screen GLES2 vertex renderer + FPS timing
 │   ├── StorageReader.kt        StatFs
 │   ├── HardwareCollector.kt    static hardware facts
 │   ├── ProcessReader.kt        /proc enumeration, protection rules, kill logic
@@ -198,7 +213,8 @@ app/src/main/java/dev/artin/silicon/
 ```
 
 Unit tests cover `Fmt`, the SoC resolver, the meminfo parser, thermal normalisation,
-history accumulation, battery drain/charge estimation and thermal throttling insights.
+history accumulation, battery drain/charge estimation, thermal throttling insights,
+OEM battery-profile detection and the GPU crash-threshold estimator.
 
 ## Permissions
 

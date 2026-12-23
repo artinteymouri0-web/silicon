@@ -28,11 +28,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.artin.silicon.core.AppPrefs
+import dev.artin.silicon.core.BatteryPowerCenter
 import dev.artin.silicon.core.ThemeMode
 import dev.artin.silicon.ui.icons.SiIcons
 import dev.artin.silicon.ui.theme.DataText
@@ -57,10 +60,13 @@ fun SettingsDialog(
     onOpenWidgetPreview: () -> Unit,
     onTempAlertsChange: (Boolean) -> Unit,
     onAddQuickTile: () -> Unit,
+    onOpenBatteryGuide: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val m = Metric.colors
     val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val powerStatus = remember { BatteryPowerCenter.status(context) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -220,6 +226,70 @@ fun SettingsDialog(
                         }
                     }
                 }
+
+                Spacer(Modifier.height(Space.md))
+                Overline("Background reliability")
+                Spacer(Modifier.height(Space.sm))
+                TileBox(
+                    modifier = Modifier.fillMaxWidth(),
+                    tint = when (powerStatus.unrestricted) {
+                        true -> m.success
+                        false -> m.warning
+                        null -> null
+                    },
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = when (powerStatus.unrestricted) {
+                                true -> SiIcons.CircleCheck
+                                false -> SiIcons.TriangleAlert
+                                null -> SiIcons.Power
+                            },
+                            contentDescription = null,
+                            tint = when (powerStatus.unrestricted) {
+                                true -> m.success
+                                false -> m.warning
+                                null -> scheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(Space.sm))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Battery restrictions",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                                color = scheme.onSurface,
+                            )
+                            Text(
+                                text = when (powerStatus.unrestricted) {
+                                    true -> "No restrictions — background monitoring can run"
+                                    false -> "${powerStatus.title} — guide opens Power settings"
+                                    null -> "Status unavailable — open the guide for the Power steps"
+                                },
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(Space.sm))
+                ActionButton(
+                    text = "Battery optimization guide",
+                    icon = SiIcons.Power,
+                    tone = ButtonTone.TONAL,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onDismiss()
+                        onOpenBatteryGuide()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(Space.sm))
+                Text(
+                    text = "Shows every OEM path to Settings → Power → No restrictions and opens the right battery page automatically.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                    color = scheme.onSurfaceVariant,
+                )
 
                 Spacer(Modifier.height(Space.md))
                 Overline("Home screen & quick panel")

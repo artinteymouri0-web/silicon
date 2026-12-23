@@ -18,6 +18,11 @@ import dev.artin.silicon.core.Fmt
 import dev.artin.silicon.core.Shell
 import dev.artin.silicon.data.BatteryInsights
 import dev.artin.silicon.data.BatteryRateTracker
+import dev.artin.silicon.data.GpuBenchmarkResult
+import dev.artin.silicon.data.GpuBenchmarkRunner
+import dev.artin.silicon.data.GpuBenchmarkUpdate
+import dev.artin.silicon.data.GpuCrashEstimate
+import dev.artin.silicon.data.GpuTierResult
 import dev.artin.silicon.data.HardwareInfo
 import dev.artin.silicon.data.History
 import dev.artin.silicon.data.KillOutcome
@@ -30,6 +35,7 @@ import dev.artin.silicon.data.TelemetrySnapshot
 import dev.artin.silicon.data.ThermalInsights
 import dev.artin.silicon.data.computeThermalInsights
 import dev.artin.silicon.widget.WidgetUpdater
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -72,6 +78,22 @@ data class ProcessUiState(
     val error: String? = null,
 )
 
+data class GpuBenchmarkUiState(
+    val running: Boolean = false,
+    val finished: Boolean = false,
+    val phase: String = "Idle",
+    val currentVertices: Int = 0,
+    val currentFps: Float? = null,
+    val progress: Float? = null,
+    val results: List<GpuTierResult> = emptyList(),
+    val estimate: GpuCrashEstimate? = null,
+    val skippedVertices: List<Int> = emptyList(),
+    val renderer: String? = null,
+    val notes: List<String> = emptyList(),
+    val abortedReason: String? = null,
+    val error: String? = null,
+)
+
 data class ProcessExtrasState(
     val pid: Int = -1,
     val loading: Boolean = false,
@@ -109,6 +131,9 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     private val _processExtras = MutableStateFlow(ProcessExtrasState())
     val processExtras = _processExtras.asStateFlow()
 
+    private val _gpuBenchmark = MutableStateFlow(GpuBenchmarkUiState())
+    val gpuBenchmark = _gpuBenchmark.asStateFlow()
+
     private val batteryTracker = BatteryRateTracker()
     private var extraJob: Job? = null
     private var telemetryTicks = 0
@@ -123,6 +148,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
 
     private var processesActive = false
     private var processJob: Job? = null
+    private var gpuJob: Job? = null
     private val processMutex = Mutex()
 
     init {
@@ -432,9 +458,97 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         _events.tryEmit(text)
     }
 
+    // ── GPU vertex benchmark ─────────────────────────────────────────────────
+
+    fun startGpuBenchmark() {
+        if (gpuJob?.isActive == true) return
+        _gpuBenchmark.value = GpuBenchmarkUiState(
+            running = true,
+            phase = "Starting off-screen OpenGL ES 2.0 context…",
+        )
+        gpuJob = viewModelScope.launch {
+            try {
+                val result: GpuBenchmarkResult = withContext(Dispatchers.Default) {
+                    val activeJob = currentCoroutineContext()[Job]
+                    GpuBenchmarkRunner(getApplication()).run(
+                        isCancelled = { activeJob?.isActive != true },
+                        onUpdate = { update -> applyGpuUpdate(update) },
+                    )
+                }
+                _gpuBenchmark.update { state ->
+                    state.copy(
+                        running = false,
+                        finished = true,
+                        phase = if (result.unsupportedReason != null) "Unavailable" else "Complete",
+                        currentVertices = 0,
+                        currentFps = null,
+                        progress = 1f,
+                        results = result.results,
+                        estimate = result.estimate ?: state.estimate,
+                        skippedVertices = result.skippedVertices,
+                        renderer = result.renderer ?: state.renderer,
+                        notes = result.notes,
+                        abortedReason = result.abortedReason,
+                        error = result.unsupportedReason ?: state.error,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                _gpuBenchmark.update {
+                    it.copy(
+                        running = false,
+                        phase = "Stopped",
+                        currentVertices = 0,
+                        currentFps = null,
+                    )
+                }
+                throw cancelled
+            } catch (error: Throwable) {
+                _gpuBenchmark.update {
+                    it.copy(
+                        running = false,
+                        finished = true,
+                        phase = "Failed",
+                        currentVertices = 0,
+                        currentFps = null,
+                        error = error.message ?: "The GPU benchmark could not run",
+                    )
+                }
+            }
+        }
+    }
+
+    fun stopGpuBenchmark() {
+        gpuJob?.cancel()
+        _gpuBenchmark.update {
+            it.copy(
+                running = false,
+                phase = "Stopped",
+                currentVertices = 0,
+                currentFps = null,
+            )
+        }
+    }
+
+    private fun applyGpuUpdate(update: GpuBenchmarkUpdate) {
+        _gpuBenchmark.update { state ->
+            state.copy(
+                phase = update.phase.ifBlank { state.phase },
+                currentVertices = update.currentVertices,
+                currentFps = update.currentFps,
+                progress = update.progress ?: state.progress,
+                results = update.results,
+                estimate = update.estimate ?: state.estimate,
+                skippedVertices = update.skippedVertices,
+                renderer = update.renderer ?: state.renderer,
+                error = update.error ?: state.error,
+            )
+        }
+    }
+
     override fun onCleared() {
         processJob?.cancel()
         extraJob?.cancel()
+        gpuJob?.cancel()
         super.onCleared()
     }
 

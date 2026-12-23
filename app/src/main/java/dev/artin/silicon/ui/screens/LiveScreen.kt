@@ -108,6 +108,7 @@ fun LiveScreen(
     networkState: State<NetworkUiState>,
     onToggleLive: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    onOpenBatteryGuide: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -153,6 +154,7 @@ fun LiveScreen(
                 BatteryPanel(
                     battery = snapshot.battery,
                     insights = state.batteryInsights,
+                    onOpenBatteryGuide = onOpenBatteryGuide,
                 )
             }
             item(key = "network") {
@@ -997,6 +999,7 @@ private fun cleanZoneName(type: String): String {
 private fun BatteryPanel(
     battery: BatteryInfo,
     insights: BatteryInsights,
+    onOpenBatteryGuide: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val m = Metric.colors
@@ -1122,6 +1125,20 @@ private fun BatteryPanel(
                 maxLines = 1,
             )
         }
+        Spacer(Modifier.height(Space.md))
+        ActionButton(
+            text = "Battery optimization guide",
+            icon = SiIcons.Power,
+            tone = ButtonTone.TONAL,
+            onClick = onOpenBatteryGuide,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Set Power → No restrictions for Silicon so monitoring and alerts keep running in the background.",
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
+            color = scheme.onSurfaceVariant,
+        )
     }
 }
 
