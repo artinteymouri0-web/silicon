@@ -123,7 +123,7 @@ fun SettingsDialog(
                                 )
                                 .clickable(role = Role.RadioButton) {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    prefs.setThemeMode(mode)
+                                    prefs.applyThemeMode(mode)
                                 }
                                 .padding(horizontal = 16.dp, vertical = 11.dp),
                         ) {
@@ -146,7 +146,7 @@ fun SettingsDialog(
                     enabled = prefs.themeMode != ThemeMode.LIGHT,
                     icon = SiIcons.Snowflake,
                     tint = m.storage,
-                    onChange = { prefs.setAmoled(it) },
+                    onChange = { prefs.applyAmoled(it) },
                 )
                 ToggleRow(
                     title = "Dynamic color",
@@ -159,7 +159,7 @@ fun SettingsDialog(
                     enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
                     icon = SiIcons.Sparkles,
                     tint = m.gpu,
-                    onChange = { prefs.setDynamicColor(it) },
+                    onChange = { prefs.applyDynamicColor(it) },
                 )
 
                 Spacer(Modifier.height(Space.md))
@@ -197,7 +197,7 @@ fun SettingsDialog(
                             )
                         }
                         RoundStepButton("−", enabled = prefs.tempThresholdC > 40, description = "Lower alert threshold") {
-                            prefs.setTempThreshold(prefs.tempThresholdC - 1)
+                            prefs.applyTempThreshold(prefs.tempThresholdC - 1)
                         }
                         Text(
                             text = "${prefs.tempThresholdC}°",
@@ -206,7 +206,7 @@ fun SettingsDialog(
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
                         RoundStepButton("+", enabled = prefs.tempThresholdC < 65, description = "Raise alert threshold") {
-                            prefs.setTempThreshold(prefs.tempThresholdC + 1)
+                            prefs.applyTempThreshold(prefs.tempThresholdC + 1)
                         }
                     }
                 }

@@ -92,13 +92,10 @@ internal fun computeThermalInsights(cpu: CpuReading, temperatures: Temperatures)
         ?: listOfNotNull(temperatures.gpuC, temperatures.batteryC, temperatures.skinC).maxOrNull()
 
     val active = cpu.cores.filter { it.online && it.maxFreqMhz > 0 && it.freqMhz > 0 }
-    val topRatio = if (active.isNotEmpty()) {
-        active.maxOf { it.freqMhz.toFloat() / it.maxFreqMhz.toFloat() }.coerceIn(0f, 1f)
-    } else null
-    val avgRatio = if (active.isNotEmpty()) {
-        active.map { it.freqMhz.toFloat() / it.maxFreqMhz.toFloat() }.average().toFloat().coerceIn(0f, 1f)
-    } else null
-    val ratio = topRatio
+    val topCore = active.maxByOrNull { it.maxFreqMhz }
+    val ratio = topCore?.let {
+        (it.freqMhz.toFloat() / it.maxFreqMhz.toFloat()).coerceIn(0f, 1f)
+    }
     val throttled = ratio != null && peak != null &&
         ratio < 0.86f && peak >= 42f && cpu.totalPercent >= 15f
     val level = when {

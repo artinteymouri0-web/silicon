@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -321,10 +322,8 @@ private fun WidgetMockup(
             .background(
                 Brush.linearGradient(
                     colors = listOf(Color(0xFF223147), Color(0xFF111925), Color(0xFF090D14)),
-                    startX = 0f,
-                    startY = 0f,
-                    endX = 900f,
-                    endY = 420f,
+                    start = Offset(0f, 0f),
+                    end = Offset(900f, 420f),
                 ),
             )
             .border(1.dp, Color(0xFF34465F), shape),

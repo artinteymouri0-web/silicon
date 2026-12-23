@@ -2,7 +2,7 @@ package dev.artin.silicon.data
 
 import dev.artin.silicon.core.SocProfile
 
-enum class CoreTier { PRIME, PERFORMANCE, EFFICIENCY, UNKNOWN }
+enum class CoreTier(val label: String) { PRIME("Prime"), PERFORMANCE("Performance"), EFFICIENCY("Efficiency"), UNKNOWN("Core") }
 
 data class CoreReading(
     val index: Int,

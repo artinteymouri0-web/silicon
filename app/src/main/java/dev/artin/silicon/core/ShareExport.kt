@@ -132,18 +132,18 @@ object ShareExport {
             value: String,
             x: Float,
             y: Float,
-            size: Float,
-            color: Int,
+            fontSize: Float,
+            ink: Int,
             tf: Typeface,
-            letterSpacing: Float = 0f,
+            tracking: Float = 0f,
             align: Paint.Align = Paint.Align.LEFT,
         ) {
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = color
-                textSize = size
+                color = ink
+                textSize = fontSize
                 typeface = tf
                 textAlign = align
-                this.letterSpacing = letterSpacing
+                letterSpacing = tracking
             }
             canvas.drawText(value, x, y, p)
         }
@@ -153,14 +153,14 @@ object ShareExport {
             x: Float,
             y: Float,
             maxWidth: Float,
-            size: Float,
+            fontSize: Float,
             minSize: Float,
-            color: Int,
+            ink: Int,
             tf: Typeface,
         ) {
-            var s = size
+            var s = fontSize
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = color
+                color = ink
                 typeface = tf
             }
             p.textSize = s
@@ -330,9 +330,9 @@ object ShareExport {
     private fun typeface(context: Context, fontRes: Int, fallback: Typeface): Typeface =
         runCatching { context.resources.getFont(fontRes) }.getOrDefault(fallback)
 
-    private fun wrapTwoLines(text: String, size: Float, tf: Typeface, maxWidth: Float): List<String> {
+    private fun wrapTwoLines(text: String, fontSize: Float, tf: Typeface, maxWidth: Float): List<String> {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size
+            textSize = fontSize
             typeface = tf
         }
         if (p.measureText(text) <= maxWidth) return listOf(text)

@@ -37,27 +37,27 @@ class AppPrefs(context: Context) {
     var tempThresholdC by mutableIntStateOf(prefs.getInt(KEY_TEMP_THRESHOLD, DEFAULT_TEMP_THRESHOLD))
         private set
 
-    fun setThemeMode(mode: ThemeMode) {
+    fun applyThemeMode(mode: ThemeMode) {
         themeMode = mode
         prefs.edit().putString(KEY_THEME_MODE, mode.key).apply()
     }
 
-    fun setAmoled(enabled: Boolean) {
+    fun applyAmoled(enabled: Boolean) {
         amoled = enabled
         prefs.edit().putBoolean(KEY_AMOLED, enabled).apply()
     }
 
-    fun setDynamicColor(enabled: Boolean) {
+    fun applyDynamicColor(enabled: Boolean) {
         dynamicColor = enabled
         prefs.edit().putBoolean(KEY_DYNAMIC_COLOR, enabled).apply()
     }
 
-    fun setTempAlerts(enabled: Boolean) {
+    fun applyTempAlerts(enabled: Boolean) {
         tempAlerts = enabled
         prefs.edit().putBoolean(KEY_TEMP_ALERT, enabled).apply()
     }
 
-    fun setTempThreshold(celsius: Int) {
+    fun applyTempThreshold(celsius: Int) {
         val clamped = celsius.coerceIn(40, 65)
         tempThresholdC = clamped
         prefs.edit().putInt(KEY_TEMP_THRESHOLD, clamped).apply()

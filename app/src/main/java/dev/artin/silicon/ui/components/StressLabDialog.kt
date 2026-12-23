@@ -58,7 +58,6 @@ import dev.artin.silicon.ui.theme.Metric
 import dev.artin.silicon.ui.theme.Space
 import dev.artin.silicon.ui.theme.SpaceGrotesk
 import dev.artin.silicon.ui.theme.isDarkUi
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 private val durationChoices = listOf(
@@ -218,7 +217,7 @@ fun StressLabDialog(
                     val loadValues = state.points.map { it.loadPercent }
                     val freqValues = state.points.map { it.avgFreqMhz.toFloat().takeIf { f -> f > 0f } }
                     val tempValues = state.points.map { it.tempC }
-                    val maxFreqObserved = max(
+                    val maxFreqObserved = maxOf(
                         state.points.maxOfOrNull { it.maxFreqMhz } ?: 0,
                         state.points.maxOfOrNull { it.avgFreqMhz } ?: 0,
                         1,

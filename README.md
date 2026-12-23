@@ -41,10 +41,33 @@ shows the real numbers, and tells you honestly when a value is unavailable.
 - **A real 3D chip** — the Hardware tab draws the SoC package and die entirely in Compose
   Canvas: etched brand/model/node, travelling pin pulses, orbiting sparks and a light sweep.
   Drag the die to tilt it; release and it springs back.
-- **Process control** — lists processes with app icons, PID, threads, RSS and CPU%.
-  Search, filter (All / Apps / System), sort and stop apps. Core system processes are locked.
-- **Two hand-tuned themes** — dark **Obsidian lab** and light **titanium**, following the
-  system setting. Space Grotesk for display, Inter for copy, JetBrains Mono for data.
+- **Process control** — lists processes with app icons, PID, threads, RSS, CPU%, CPU time
+  and start time. Search, filter (All / Apps / System), sort and stop apps. Core system
+  processes are locked. Tap any process for RAM share; with root/Shizuku the detail sheet
+  also lists its bound services and wake locks. On wide screens the list and detail pane
+  sit side by side.
+- **Live insights** — battery drain/charge rate per hour with time-to-empty/full estimates
+  (measured trend, fuel-gauge fallback), thermal level and frequency-cap (throttling)
+  detection, Wi-Fi RSSI and local IP. Core clusters are grouped by performance tier and
+  open into per-core detail.
+- **Stability lab** — saturates every online core for 30 s to 3 minutes while charting
+  real load, average clock and peak temperature twice per second, then scores sustained
+  clock (how much of the peak frequency the chip held before thermal limits stepped in).
+- **Home-screen widget, Quick Settings tile & launcher shortcuts** — a medium 4×2 widget
+  with live CPU, thermal, battery, RAM and clock readings; a Quick Settings tile with live
+  CPU/temperature/battery subtitle; long-press shortcuts for Live, Processes, Hardware
+  and replaying the tour. A guided preview after the tour (and in Settings) pins the widget
+  with one tap on launchers that support pinning.
+- **Share & export** — renders an offline 1080×1350 spec card (PNG via a local
+  FileProvider) and full text/JSON system reports that include hardware, telemetry and
+  the latest stability result.
+- **Themes & accessibility** — dark **Obsidian lab** (optional true-black AMOLED),
+  light **titanium**, system theme mode and optional Material You dynamic color. Space
+  Grotesk for display, Inter for copy, JetBrains Mono for data. Tab roles, content
+  descriptions, 48 dp touch targets, edge-to-edge insets and a baseline profile for faster
+  startup.
+- **Optional local thermal alert** — opt-in notification when the peak sensor crosses your
+  chosen threshold (default 48 °C, latched with hysteresis and a 5-minute cooldown).
 - **No ads, no analytics, no network calls of its own.** Everything is measured on-device.
 
 ## Screens
@@ -53,7 +76,25 @@ shows the real numbers, and tells you honestly when a value is unavailable.
 | --- | --- |
 | **Live** | CPU hero gauge with flanking temperature and average clock, utilisation sparkline, per-core tiles, memory segments, thermal sensors, battery, and a 4 Hz network panel with smoothly scrolling download/upload traces. |
 | **Processes** | Searchable, sortable process table with access-tier pill (Root / Shizuku / Limited), process detail sheet and stop confirmation. The supervisor process loop only runs while this tab is visible. |
-| **Hardware** | Interactive 3D chip, quick specs, Processor (clusters + governors + ISA extensions), Graphics, Memory & Storage, Display, Software, Battery & power. Missing values show `—`. |
+| **Hardware** | Interactive live-linked 3D chip (drag to tilt; glow follows load and heat), quick specs, Stability lab, Processor (clusters + governors + ISA extensions), Graphics, Memory & Storage, Display, Software, Battery & power, plus Share & export actions. Missing values show `—`. |
+
+### Beyond the app
+
+- **Widget (4×2)** — live CPU load, peak temperature, battery/charging, RAM and top clock.
+  Refreshes every few seconds while Silicon is open, every 15 minutes in the background
+  (inexact alarm), and on tap of the refresh button. Tap the widget to open Live.
+- **Quick Settings tile** — add from Settings (Android 13+ prompt) or Quick Settings edit
+  mode. Shows CPU load · temperature · battery while the shade is open; tap opens Live.
+- **Launcher shortcuts** — static long-press shortcuts for Live, Processes, Hardware and
+  Replay tour. Debug builds use the `.debug` package so both can be installed together.
+- **Settings** — open from the sliders button on the Live header: theme mode, AMOLED
+  black, dynamic color, weather-free thermal alerts and threshold, widget preview, tile.
+
+### Privacy model
+
+Silicon requests **no `INTERNET` permission**. The widget, tile, notifications, spec card
+and reports are generated locally. Sharing uses Android's share sheet with a temporary
+cache file exposed through a non-exported `FileProvider`.
 
 ## Install
 
@@ -121,9 +162,14 @@ app/src/main/java/dev/artin/silicon/
 ├── MonitorViewModel.kt        StateFlows + polling loops (telemetry 1 s, processes 2.6 s)
 ├── core/
 │   ├── Formatter.kt           locale-stable number formatting (Fmt)
+│   ├── AppPrefs.kt            reactive SharedPreferences (theme, alerts)
+│   ├── ShareExport.kt         spec-card renderer + text/JSON reports
 │   ├── SoC.kt                 SoC database and GPU renderer string parsing
 │   ├── Shell.kt               root → Shizuku → limited command bridge
 │   └── AppIconCache.kt        process label / launcher icon cache
+├── widget/
+│   ├── WidgetUpdater.kt       4×2 RemoteViews widget + sampler + provider
+│   └── SiliconTileService.kt  Quick Settings tile with live subtitle
 ├── data/
 │   ├── CpuReader.kt            /proc/stat delta, per-core cpufreq
 │   ├── MemoryReader.kt         /proc/meminfo parser
@@ -139,13 +185,14 @@ app/src/main/java/dev/artin/silicon/
     ├── SiliconApp.kt           pager + floating dock + toast overlay
     ├── Atmosphere.kt           background glows, lattice and circuit traces
     ├── theme/                  colour tokens, typography, spacing, metric palette
-    ├── components/             panels, gauges, charts, 3D chip, dock
+    ├── components/             panels, gauges, charts, 3D chip, dock, settings,
+    │                           stress lab and widget preview dialogs
     ├── icons/SiIcons.kt        generated stroke icon set
     └── screens/                Live, Processes, Hardware
 ```
 
-Unit tests cover `Fmt`, the SoC resolver, the meminfo parser, thermal normalisation and
-history accumulation.
+Unit tests cover `Fmt`, the SoC resolver, the meminfo parser, thermal normalisation,
+history accumulation, battery drain/charge estimation and thermal throttling insights.
 
 ## Permissions
 
@@ -153,7 +200,8 @@ history accumulation.
 | --- | --- |
 | `QUERY_ALL_PACKAGES` | Resolve labels and icons for every process. Silicon is a sideloaded system tool, not a Play Store app. |
 | `KILL_BACKGROUND_PROCESSES` | Best-effort stop on unprivileged devices. |
-| `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Network type, Wi-Fi standard, link speed and traffic stats. |
+| `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Network type, Wi-Fi standard, link speed, RSSI and traffic stats. |
+| `POST_NOTIFICATIONS` (Android 13+) | Optional local thermal alert notifications. Requested only when you turn alerts on. |
 | `moe.shizuku.manager.permission.API_V23` | Optional shell-level access through Shizuku when the user grants it. |
 
 Root access is requested with `su -c id` when the app starts; nothing runs without the grant.
@@ -167,6 +215,14 @@ Root access is requested with `su -c id` when the app starts; nothing runs witho
   luminance metadata. Those rows show `—` / "Not reported" instead of fallback numbers.
 - The SoC database lists well-documented chips only; unrecognised hardware falls back to
   the raw platform identifiers from the device.
+- One-tap widget pinning depends on the launcher supporting `requestPinAppWidget`;
+  otherwise the preview shows instructions for the launcher's widget picker.
+- Background widget refreshes use an inexact 15-minute alarm (Android may batch or defer
+  them under Doze); opening Silicon refreshes the widget every 5 seconds.
+- Quick Settings tile subtitle requires Android 10+; adding the tile programmatically
+  uses the Android 13+ prompt, while older versions fall back to edit-mode instructions.
+- Thermal alerts are strictly local and opt-in; no alert fires without notification
+  permission and a readable temperature sensor.
 
 ## Credits & licenses
 
@@ -181,6 +237,7 @@ Silicon's source is released under the [MIT License](LICENSE).
 | Inter | Rasmus Andersson | [SIL OFL 1.1](https://openfontlicense.org/) |
 | JetBrains Mono | JetBrains | [SIL OFL 1.1](https://openfontlicense.org/) |
 | Shizuku API & provider | [RikkaApps/Shizuku-API](https://github.com/RikkaApps/Shizuku-API) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
+| AndroidX ProfileInstaller | [androidx](https://developer.android.com/jetpack/androidx/releases/profileinstaller) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
 The icon attribution above satisfies the CC BY 4.0 requirement to credit the original
 author and indicate changes.

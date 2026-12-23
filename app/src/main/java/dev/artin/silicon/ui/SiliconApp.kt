@@ -183,23 +183,23 @@ fun SiliconApp(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            appPrefs.setTempAlerts(true)
+            appPrefs.applyTempAlerts(true)
         } else {
-            appPrefs.setTempAlerts(false)
+            appPrefs.applyTempAlerts(false)
             vm.showMessage("Notification permission is needed for temperature alerts")
         }
     }
 
     val onTempAlertsChange: (Boolean) -> Unit = { enabled ->
         if (!enabled) {
-            appPrefs.setTempAlerts(false)
+            appPrefs.applyTempAlerts(false)
         } else if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            appPrefs.setTempAlerts(true)
+            appPrefs.applyTempAlerts(true)
         }
     }
 
