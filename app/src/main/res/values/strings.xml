@@ -1,3 +1,16 @@
 <resources>
     <string name="app_name">Silicon</string>
+    <string name="widget_label">Silicon telemetry</string>
+    <string name="widget_description">Live CPU, thermal and battery telemetry in a compact medium widget.</string>
+    <string name="widget_badge_desc">Silicon</string>
+    <string name="widget_refresh_desc">Refresh Silicon widget</string>
+    <string name="tile_label">Silicon</string>
+    <string name="shortcut_live_short">Live monitor</string>
+    <string name="shortcut_live_long">Open live telemetry</string>
+    <string name="shortcut_processes_short">Processes</string>
+    <string name="shortcut_processes_long">Inspect running processes</string>
+    <string name="shortcut_hardware_short">Hardware</string>
+    <string name="shortcut_hardware_long">Open hardware inspector</string>
+    <string name="shortcut_tour_short">Replay tour</string>
+    <string name="shortcut_tour_long">Replay the guided tour</string>
 </resources>

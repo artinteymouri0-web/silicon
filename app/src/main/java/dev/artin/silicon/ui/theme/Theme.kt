@@ -29,18 +29,7 @@ fun SiliconTheme(
         darkTheme -> DarkColors
         else -> LightColors
     }
-    val colors = if (darkTheme && amoled && !dynamicColor) {
-        baseColors.copy(
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceDim = Color.Black,
-            surfaceContainerLowest = Color.Black,
-            surfaceContainerLow = Color(0xFF05070A),
-            surfaceContainer = Color(0xFF0A0E14),
-            surfaceContainerHigh = Color(0xFF10161F),
-            surfaceContainerHighest = Color(0xFF161F2B),
-        )
-    } else if (darkTheme && amoled) {
+    val colors = if (darkTheme && amoled) {
         baseColors.copy(
             background = Color.Black,
             surface = Color.Black,

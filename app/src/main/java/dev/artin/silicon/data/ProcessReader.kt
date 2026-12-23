@@ -36,6 +36,12 @@ data class ProcessSnapshot(
 
 data class KillOutcome(val success: Boolean, val message: String)
 
+data class ProcessExtras(
+    val services: List<String> = emptyList(),
+    val wakelocks: List<String> = emptyList(),
+    val note: String? = null,
+)
+
 /**
  * Enumerates processes. With root or Shizuku it reads /proc through a shell so
  * SELinux cannot hide other apps; in LIMITED mode it reads only what the
@@ -261,6 +267,80 @@ internal class ProcessReader(private val context: Context) {
             else KillOutcome(false, res.errorText.ifBlank { "Could not kill ${item.label}" })
         }
         return KillOutcome(false, "Shizuku cannot kill native process ${item.label}; root is required")
+    }
+
+    // ── Services & wake locks (privileged) ───────────────────────────────────
+
+    fun details(item: ProcessInfo, mode: AccessMode): ProcessExtras {
+        if (mode == AccessMode.LIMITED) {
+            return ProcessExtras(
+                note = "Root or Shizuku is required to list services and wake locks for other processes.",
+            )
+        }
+        val pkg = item.packageName
+        val services = if (!pkg.isNullOrBlank()) {
+            val result = Shell.run("dumpsys activity services ${shellToken(pkg)}", timeoutMs = 5000L)
+            parseServices(result.stdout, pkg)
+        } else {
+            emptyList()
+        }
+        val allWakelocks = runCatching {
+            val result = Shell.run("dumpsys power", timeoutMs = 5000L)
+            parseWakelocks(result.stdout)
+        }.getOrDefault(emptyList())
+        val matched = allWakelocks.filter { wk ->
+            val text = wk.second
+            text.contains("uid=${item.uid}") ||
+                (!pkg.isNullOrBlank() && text.contains(pkg)) ||
+                text.contains(item.name)
+        }.map { it.first }.distinct().take(8)
+        val wakelocks = if (matched.isNotEmpty()) {
+            matched
+        } else {
+            allWakelocks.map { it.first }.distinct().take(5)
+        }
+        val note = when {
+            wakelocks.isNotEmpty() && matched.isEmpty() ->
+                "No wake locks attributed to this process; showing active device wake locks."
+            services.isEmpty() && wakelocks.isEmpty() && pkg.isNullOrBlank() ->
+                "No package is associated with this native process."
+            else -> null
+        }
+        return ProcessExtras(services = services, wakelocks = wakelocks, note = note)
+    }
+
+    private fun parseServices(output: String, pkg: String): List<String> {
+        if (output.isBlank()) return emptyList()
+        val out = LinkedHashSet<String>()
+        val regex = Regex("ServiceRecord\\{[^}]*?\\s([^\\s}]+/[^\\s}]+)\\}")
+        for (line in output.lineSequence()) {
+            if (!line.contains("ServiceRecord{")) continue
+            val raw = regex.find(line)?.groupValues?.getOrNull(1) ?: continue
+            val readable = if (raw.startsWith("$pkg/")) {
+                val suffix = raw.substringAfter('/')
+                if (suffix.startsWith(".")) pkg + suffix else suffix
+            } else raw
+            out += readable
+            if (out.size >= 12) break
+        }
+        return out.toList()
+    }
+
+    /** Returns (tag, raw line) pairs from the "Wake Locks" block of dumpsys power. */
+    private fun parseWakelocks(output: String): List<Pair<String, String>> {
+        if (output.isBlank()) return emptyList()
+        val lines = output.lines()
+        val start = lines.indexOfFirst { it.trimStart().startsWith("Wake Locks: size=") }
+        if (start < 0) return emptyList()
+        val out = ArrayList<Pair<String, String>>()
+        for (i in start + 1 until lines.size) {
+            val line = lines[i]
+            if (line.isBlank()) break
+            if (!line.startsWith(" ") && !line.startsWith("\t")) break
+            val tag = Regex("'([^']+)'").find(line)?.groupValues?.getOrNull(1) ?: continue
+            out += tag to line
+        }
+        return out
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

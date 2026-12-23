@@ -1,5 +1,6 @@
 package dev.artin.silicon.ui.screens
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -55,18 +59,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.artin.silicon.MonitorUiState
+import dev.artin.silicon.ProcessExtrasState
 import dev.artin.silicon.ProcessUiState
 import dev.artin.silicon.core.AccessMode
 import dev.artin.silicon.core.AppIconCache
 import dev.artin.silicon.core.Fmt
+import dev.artin.silicon.data.ProcessExtras
 import dev.artin.silicon.data.ProcessInfo
 import dev.artin.silicon.data.ProcessOwner
 import dev.artin.silicon.ui.components.ActionButton
@@ -78,6 +86,7 @@ import dev.artin.silicon.ui.components.Overline
 import dev.artin.silicon.ui.components.Panel
 import dev.artin.silicon.ui.components.Pill
 import dev.artin.silicon.ui.components.ShimmerBox
+import dev.artin.silicon.ui.components.InfoRow
 import dev.artin.silicon.ui.components.TileBox
 import dev.artin.silicon.ui.components.UsageBar
 import dev.artin.silicon.ui.icons.SiIcons
@@ -102,9 +111,16 @@ fun ProcessesScreen(
     onRecheckAccess: () -> Unit,
     onKill: (ProcessInfo) -> Unit,
     modifier: Modifier = Modifier,
+    extrasState: ProcessExtrasState = ProcessExtrasState(),
+    onLoadExtras: (ProcessInfo) -> Unit = {},
+    onClearExtras: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val wideLayout = LocalConfiguration.current.screenWidthDp >= 780
+    val ramTotalBytes = monitor.telemetry?.memory?.totalBytes
+        ?: monitor.hardware?.ramTotalBytes
+        ?: 0L
 
     var query by rememberSaveable { mutableStateOf("") }
     var filterIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -265,7 +281,7 @@ fun ProcessesScreen(
             )
         }
 
-        // ── Scrollable list / states ─────────────────────────────────────────
+        // ── Scrollable list / states (two-pane on wide screens) ──────────────
         Box(modifier = Modifier.fillMaxSize()) {
             val listPadding = PaddingValues(
                 start = Space.gutter,
@@ -273,6 +289,12 @@ fun ProcessesScreen(
                 top = Space.sm,
                 bottom = Space.dockClearance + Space.xxl + navBottom,
             )
+            Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(if (wideLayout) 0.46f else 1f)
+                    .fillMaxHeight(),
+            ) {
             when {
                 state.loading && state.items.isEmpty() -> {
                     ProcessListSkeleton(modifier = Modifier.padding(top = Space.sm))
@@ -336,22 +358,73 @@ fun ProcessesScreen(
                     }
                 }
             }
+            }
+            if (wideLayout) {
+                Box(
+                    modifier = Modifier
+                        .weight(0.54f)
+                        .fillMaxHeight()
+                        .padding(
+                            start = Space.sm,
+                            end = Space.gutter,
+                            top = Space.sm,
+                            bottom = Space.dockClearance + Space.xxl + navBottom,
+                        ),
+                ) {
+                    selected?.let { process ->
+                        Panel(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(0.dp),
+                        ) {
+                            ProcessDetailBody(
+                                item = process,
+                                accessMode = monitor.accessMode,
+                                ramTotalBytes = ramTotalBytes,
+                                extrasState = extrasState.takeIf { it.pid == process.pid },
+                                onDismiss = {
+                                    selected = null
+                                    onClearExtras()
+                                },
+                                onKill = {
+                                    selected = null
+                                    onClearExtras()
+                                    onKill(process)
+                                },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = Space.lg, vertical = Space.lg),
+                            )
+                        }
+                    } ?: ProcessDetailPlaceholder(modifier = Modifier.fillMaxSize())
+                }
+            }
+            }
         }
     }
 
-    selected?.let { process ->
-        ProcessDetailSheet(
-            item = process,
-            accessMode = monitor.accessMode,
-            ramTotalBytes = monitor.telemetry?.memory?.totalBytes
-                ?: monitor.hardware?.ramTotalBytes
-                ?: 0L,
-            onDismiss = { selected = null },
-            onKill = {
-                selected = null
-                onKill(process)
-            },
-        )
+    LaunchedEffect(selected?.pid, monitor.accessMode) {
+        selected?.let { onLoadExtras(it) }
+    }
+
+    if (!wideLayout) {
+        selected?.let { process ->
+            ProcessDetailSheet(
+                item = process,
+                accessMode = monitor.accessMode,
+                ramTotalBytes = ramTotalBytes,
+                extrasState = extrasState.takeIf { it.pid == process.pid },
+                onDismiss = {
+                    selected = null
+                    onClearExtras()
+                },
+                onKill = {
+                    selected = null
+                    onClearExtras()
+                    onKill(process)
+                },
+            )
+        }
     }
 
     confirmKill?.let { process ->
@@ -838,20 +911,12 @@ private fun ProcessDetailSheet(
     item: ProcessInfo,
     accessMode: AccessMode,
     ramTotalBytes: Long,
+    extrasState: ProcessExtrasState?,
     onDismiss: () -> Unit,
     onKill: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val m = Metric.colors
-    val context = LocalContext.current
-    val icon = remember(item.packageName) { AppIconCache.icon(context, item.packageName) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val share = if (ramTotalBytes > 0L) (item.rssBytes.toFloat() / ramTotalBytes).coerceIn(0f, 1f) else 0f
-    val fallbackTint = when (item.owner) {
-        ProcessOwner.APP -> m.cpu
-        ProcessOwner.SYSTEM -> m.gpu
-        ProcessOwner.NATIVE -> m.thermal
-    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -870,140 +935,315 @@ private fun ProcessDetailSheet(
             )
         },
     ) {
-        Column(
+        ProcessDetailBody(
+            item = item,
+            accessMode = accessMode,
+            ramTotalBytes = ramTotalBytes,
+            extrasState = extrasState,
+            onDismiss = onDismiss,
+            onKill = onKill,
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(start = Space.xl, end = Space.xl, bottom = Space.xl),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(fallbackTint.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (icon != null) {
-                        Image(
-                            bitmap = icon,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(16.dp)),
-                            contentScale = ContentScale.Crop,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = SiIcons.Terminal,
-                            contentDescription = null,
-                            tint = fallbackTint,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(Space.md))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = scheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = item.packageName ?: item.name,
-                        style = DataText.tiny,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+        )
+    }
+}
 
-            Spacer(Modifier.height(Space.md))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                verticalAlignment = Alignment.CenterVertically,
+@Composable
+private fun ProcessDetailPlaceholder(modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val m = Metric.colors
+    Column(
+        modifier = modifier.padding(Space.lg),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        IconBadge(icon = SiIcons.Layers, tint = m.gpu, size = 54.dp, iconSize = 24.dp)
+        Spacer(Modifier.height(Space.md))
+        Text(
+            text = "Pick a process",
+            style = MaterialTheme.typography.titleMedium,
+            color = scheme.onSurface,
+        )
+        Spacer(Modifier.height(Space.xs))
+        Text(
+            text = "Select any row on the left to inspect its CPU time, services and wake locks here without leaving the list.",
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun ProcessDetailBody(
+    item: ProcessInfo,
+    accessMode: AccessMode,
+    ramTotalBytes: Long,
+    extrasState: ProcessExtrasState?,
+    onDismiss: () -> Unit,
+    onKill: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val m = Metric.colors
+    val context = LocalContext.current
+    val icon = remember(item.packageName) { AppIconCache.icon(context, item.packageName) }
+    val share = if (ramTotalBytes > 0L) (item.rssBytes.toFloat() / ramTotalBytes).coerceIn(0f, 1f) else 0f
+    val fallbackTint = when (item.owner) {
+        ProcessOwner.APP -> m.cpu
+        ProcessOwner.SYSTEM -> m.gpu
+        ProcessOwner.NATIVE -> m.thermal
+    }
+
+    Column(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(fallbackTint.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
             ) {
-                OwnerTag(item.owner)
-                Pill(text = "PID ${item.pid}", tint = scheme.onSurfaceVariant)
-                Pill(text = item.state, tint = m.gpu)
+                if (icon != null) {
+                    Image(
+                        bitmap = icon,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Icon(
+                        imageVector = SiIcons.Terminal,
+                        contentDescription = null,
+                        tint = fallbackTint,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
-
-            Spacer(Modifier.height(Space.lg))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                SheetStat(
-                    label = "Memory",
-                    value = Fmt.bytes(item.rssBytes),
-                    modifier = Modifier.weight(1f),
-                )
-                SheetStat(
-                    label = "CPU now",
-                    value = Fmt.percent(item.cpuPercent, 1),
-                    valueColor = loadColor(item.cpuPercent),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(Space.sm))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                SheetStat(
-                    label = "Threads",
-                    value = item.threads.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-                SheetStat(
-                    label = "User ID",
-                    value = item.uid.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            Spacer(Modifier.height(Space.lg))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Overline("Share of RAM")
-                Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(Space.md))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (ramTotalBytes > 0L) {
-                        "${Fmt.percent(share * 100f, 1)} of ${Fmt.bytes(ramTotalBytes)}"
-                    } else "—",
+                    text = item.label,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = item.packageName ?: item.name,
                     style = DataText.tiny,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(Space.md))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OwnerTag(item.owner)
+            Pill(text = "PID ${item.pid}", tint = scheme.onSurfaceVariant)
+            Pill(text = item.state, tint = m.gpu)
+        }
+
+        Spacer(Modifier.height(Space.lg))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            SheetStat(
+                label = "Memory",
+                value = Fmt.bytes(item.rssBytes),
+                modifier = Modifier.weight(1f),
+            )
+            SheetStat(
+                label = "CPU now",
+                value = Fmt.percent(item.cpuPercent, 1),
+                valueColor = loadColor(item.cpuPercent),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(Space.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            SheetStat(
+                label = "Threads",
+                value = item.threads.toString(),
+                modifier = Modifier.weight(1f),
+            )
+            SheetStat(
+                label = "User ID",
+                value = item.uid.toString(),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(Space.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            SheetStat(
+                label = "CPU time",
+                value = Fmt.cpuTime(item.cpuTimeMs),
+                modifier = Modifier.weight(1f),
+            )
+            SheetStat(
+                label = "Started",
+                value = item.startedAtMs?.let {
+                    DateUtils.getRelativeTimeSpanString(
+                        it,
+                        System.currentTimeMillis(),
+                        DateUtils.MINUTE_IN_MILLIS,
+                    ).toString()
+                } ?: "—",
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Spacer(Modifier.height(Space.lg))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Overline("Share of RAM")
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = if (ramTotalBytes > 0L) {
+                    "${Fmt.percent(share * 100f, 1)} of ${Fmt.bytes(ramTotalBytes)}"
+                } else "—",
+                style = DataText.tiny,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(Space.sm))
+        UsageBar(
+            fraction = share,
+            color = m.ram,
+            height = 8.dp,
+        )
+
+        Spacer(Modifier.height(Space.lg))
+        ProcessExtrasSection(
+            extrasState = extrasState,
+            accessMode = accessMode,
+        )
+
+        if (item.protected) {
+            Spacer(Modifier.height(Space.lg))
+            TileBox(tint = m.warning, modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(
+                        imageVector = SiIcons.Lock,
+                        contentDescription = null,
+                        tint = m.warning,
+                        modifier = Modifier
+                            .padding(top = 1.dp)
+                            .size(14.dp),
+                    )
+                    Spacer(Modifier.width(Space.sm))
+                    Text(
+                        text = "This is a core system process. Stopping it can destabilise the device, so Silicon keeps it locked.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else if (accessMode == AccessMode.LIMITED) {
+            Spacer(Modifier.height(Space.lg))
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(
+                    imageVector = SiIcons.Info,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(14.dp),
+                )
+                Spacer(Modifier.width(Space.sm))
+                Text(
+                    text = "Without root or Shizuku, Android only lets Silicon ask apps to stop in the background. For a guaranteed kill, use the system Recents screen.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.height(Space.sm))
-            UsageBar(
-                fraction = share,
-                color = m.ram,
-                height = 8.dp,
-            )
+        }
 
-            if (item.protected) {
-                Spacer(Modifier.height(Space.lg))
-                TileBox(tint = m.warning, modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Icon(
-                            imageVector = SiIcons.Lock,
-                            contentDescription = null,
-                            tint = m.warning,
-                            modifier = Modifier
-                                .padding(top = 1.dp)
-                                .size(14.dp),
-                        )
-                        Spacer(Modifier.width(Space.sm))
-                        Text(
-                            text = "This is a core system process. Stopping it can destabilise the device, so Silicon keeps it locked.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            } else if (accessMode == AccessMode.LIMITED) {
-                Spacer(Modifier.height(Space.lg))
-                Row(verticalAlignment = Alignment.Top) {
+        Spacer(Modifier.height(Space.xl))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            ActionButton(
+                text = "Close",
+                onClick = onDismiss,
+                tone = ButtonTone.TONAL,
+                modifier = Modifier.weight(1f),
+            )
+            ActionButton(
+                text = if (accessMode == AccessMode.LIMITED) "Ask to stop" else "Stop process",
+                onClick = onKill,
+                icon = SiIcons.PowerOff,
+                tone = ButtonTone.DANGER,
+                enabled = !item.protected,
+                modifier = Modifier.weight(1.25f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProcessExtrasSection(
+    extrasState: ProcessExtrasState?,
+    accessMode: AccessMode,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val m = Metric.colors
+    val loading = extrasState?.loading == true
+    val extras = extrasState?.extras
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Overline("Services & wake locks")
+        Spacer(Modifier.weight(1f))
+        if (loading) {
+            Pill(text = "Loading…", tint = scheme.onSurfaceVariant)
+        } else if (accessMode == AccessMode.LIMITED) {
+            Pill(text = "Limited", tint = m.warning)
+        } else {
+            Pill(
+                text = when {
+                    extras == null -> "—"
+                    else -> "${extras.services.size} services · ${extras.wakelocks.size} locks"
+                },
+                tint = m.gpu,
+            )
+        }
+    }
+    Spacer(Modifier.height(Space.sm))
+
+    when {
+        loading && extras == null -> {
+            ShimmerBox(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = RoundedCornerShape(14.dp),
+            )
+        }
+        extras == null -> {
+            Text(
+                text = "No extra process details available.",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        else -> {
+            extras.note?.let { note ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(scheme.surfaceContainerHigh.copy(alpha = 0.5f))
+                        .padding(horizontal = Space.md, vertical = 9.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
                     Icon(
                         imageVector = SiIcons.Info,
                         contentDescription = null,
@@ -1014,28 +1254,77 @@ private fun ProcessDetailSheet(
                     )
                     Spacer(Modifier.width(Space.sm))
                     Text(
-                        text = "Without root or Shizuku, Android only lets Silicon ask apps to stop in the background. For a guaranteed kill, use the system Recents screen.",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
                         color = scheme.onSurfaceVariant,
                     )
                 }
             }
-
-            Spacer(Modifier.height(Space.xl))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                ActionButton(
-                    text = "Close",
-                    onClick = onDismiss,
-                    tone = ButtonTone.TONAL,
-                    modifier = Modifier.weight(1f),
-                )
-                ActionButton(
-                    text = if (accessMode == AccessMode.LIMITED) "Ask to stop" else "Stop process",
-                    onClick = onKill,
-                    icon = SiIcons.PowerOff,
-                    tone = ButtonTone.DANGER,
-                    enabled = !item.protected,
-                    modifier = Modifier.weight(1.25f),
+            if (extras.services.isNotEmpty()) {
+                if (extras.note != null) Spacer(Modifier.height(Space.sm))
+                Overline("Services", color = m.gpu)
+                Spacer(Modifier.height(5.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    extras.services.take(8).forEach { service ->
+                        TileBox(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = Space.md, vertical = 8.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = SiIcons.Layers2,
+                                    contentDescription = null,
+                                    tint = m.gpu,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = service,
+                                    style = DataText.tiny,
+                                    color = scheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (extras.wakelocks.isNotEmpty()) {
+                Spacer(Modifier.height(Space.sm))
+                Overline("Wake locks", color = m.thermal)
+                Spacer(Modifier.height(5.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    extras.wakelocks.take(6).forEach { lock ->
+                        TileBox(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = Space.md, vertical = 8.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = SiIcons.Zap,
+                                    contentDescription = null,
+                                    tint = m.thermal,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = lock,
+                                    style = DataText.tiny,
+                                    color = scheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (extras.services.isEmpty() && extras.wakelocks.isEmpty() && extras.note == null) {
+                Text(
+                    text = "None reported right now.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
                 )
             }
         }

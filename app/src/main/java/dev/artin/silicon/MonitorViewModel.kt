@@ -1,10 +1,19 @@
 package dev.artin.silicon
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.artin.silicon.core.AccessMode
+import dev.artin.silicon.core.AppPrefs
 import dev.artin.silicon.core.Fmt
 import dev.artin.silicon.core.Shell
 import dev.artin.silicon.data.BatteryInsights
@@ -14,6 +23,7 @@ import dev.artin.silicon.data.History
 import dev.artin.silicon.data.KillOutcome
 import dev.artin.silicon.data.MonitorRepository
 import dev.artin.silicon.data.NetworkInfo
+import dev.artin.silicon.data.ProcessExtras
 import dev.artin.silicon.data.ProcessInfo
 import dev.artin.silicon.data.ProcessSnapshot
 import dev.artin.silicon.data.StressPoint
@@ -22,6 +32,7 @@ import dev.artin.silicon.data.StressRunner
 import dev.artin.silicon.data.TelemetrySnapshot
 import dev.artin.silicon.data.ThermalInsights
 import dev.artin.silicon.data.computeThermalInsights
+import dev.artin.silicon.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -73,6 +84,12 @@ data class ProcessUiState(
     val error: String? = null,
 )
 
+data class ProcessExtrasState(
+    val pid: Int = -1,
+    val loading: Boolean = false,
+    val extras: ProcessExtras? = null,
+)
+
 /**
  * High-cadence network state, sampled four times a second so the throughput
  * readout and charts on the Live tab move smoothly instead of stepping once
@@ -104,8 +121,15 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     private val _stress = MutableStateFlow(StressUiState())
     val stressState = _stress.asStateFlow()
 
+    private val _processExtras = MutableStateFlow(ProcessExtrasState())
+    val processExtras = _processExtras.asStateFlow()
+
     private val batteryTracker = BatteryRateTracker()
     private var stressJob: Job? = null
+    private var extraJob: Job? = null
+    private var telemetryTicks = 0
+    private var tempAlertLatched = false
+    private var lastTempAlertAtMs = 0L
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val events = _events.asSharedFlow()
@@ -131,7 +155,10 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
             }
             _ui.update { it.copy(shizukuRunning = shizuku, accessBusy = false, accessMode = Shell.currentMode) }
             val hw = withContext(Dispatchers.IO) { runCatching { repo.loadHardware() }.getOrNull() }
-            if (hw != null) _ui.update { it.copy(hardware = hw) }
+            if (hw != null) {
+                _ui.update { it.copy(hardware = hw) }
+                runCatching { WidgetUpdater.storeSocName(getApplication(), hw.soc.marketingName) }
+            }
         }
 
         // Network throughput: four samples per second while visible and not paused.
@@ -169,6 +196,14 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
                             batteryInsights = batteryInsights,
                             thermalInsights = thermalInsights,
                         )
+                    }
+                    val peak = snap.temperatures.peakC ?: snap.temperatures.cpuC ?: snap.temperatures.batteryC
+                    checkTemperatureAlert(peak)
+                    telemetryTicks += 1
+                    if (telemetryTicks % 5 == 0) {
+                        viewModelScope.launch(Dispatchers.IO) {
+                            runCatching { WidgetUpdater.updateAll(getApplication()) }
+                        }
                     }
                 }
         }
@@ -321,6 +356,95 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ── Thermal alert notifications ──────────────────────────────────────────
+
+    private fun checkTemperatureAlert(peakC: Float?) {
+        if (peakC == null) return
+        val app = getApplication<Application>()
+        val prefs = app.getSharedPreferences(AppPrefs.PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(AppPrefs.KEY_TEMP_ALERT, false)) {
+            tempAlertLatched = false
+            return
+        }
+        val threshold = prefs.getInt(AppPrefs.KEY_TEMP_THRESHOLD, AppPrefs.DEFAULT_TEMP_THRESHOLD).toFloat()
+        val now = SystemClock.elapsedRealtime()
+        if (peakC >= threshold) {
+            if (!tempAlertLatched && now - lastTempAlertAtMs >= 5 * 60_000L) {
+                tempAlertLatched = true
+                lastTempAlertAtMs = now
+                postTemperatureAlert(peakC, threshold)
+            }
+        } else if (peakC <= threshold - 2f) {
+            tempAlertLatched = false
+        }
+    }
+
+    private fun postTemperatureAlert(peakC: Float, threshold: Float) {
+        runCatching {
+            val app = getApplication<Application>()
+            val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    CHANNEL_THERMAL,
+                    "Thermal alerts",
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    description = "Warns when device temperature crosses your chosen limit"
+                }
+                manager.createNotificationChannel(channel)
+            }
+            val open = Intent(app, MainActivity::class.java).apply {
+                action = WidgetUpdater.ACTION_OPEN_LIVE
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val contentIntent = PendingIntent.getActivity(app, 301, open, flags)
+            val text = "Peak temperature is ${Fmt.tempC(peakC, 1)} — above your ${threshold.toInt()}°C limit."
+            val notification = NotificationCompat.Builder(app, CHANNEL_THERMAL)
+                .setSmallIcon(R.drawable.ic_stat_silicon)
+                .setContentTitle("Silicon thermal alert")
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setContentIntent(contentIntent)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .build()
+            if (NotificationManagerCompat.from(app).areNotificationsEnabled()) {
+                NotificationManagerCompat.from(app).notify(NOTIFICATION_ID_THERMAL, notification)
+            }
+        }
+    }
+
+    // ── Process extras ───────────────────────────────────────────────────────
+
+    fun loadProcessExtras(item: ProcessInfo) {
+        extraJob?.cancel()
+        _processExtras.value = ProcessExtrasState(pid = item.pid, loading = true, extras = null)
+        extraJob = viewModelScope.launch {
+            val mode = withContext(Dispatchers.IO) {
+                Shell.refreshMode()
+                Shell.currentMode
+            }
+            val result = withContext(Dispatchers.IO) {
+                runCatching { repo.processDetails(item, mode) }.getOrElse {
+                    ProcessExtras(note = it.message ?: "Could not read process details")
+                }
+            }
+            _processExtras.value = ProcessExtrasState(pid = item.pid, loading = false, extras = result)
+        }
+    }
+
+    fun clearProcessExtras() {
+        extraJob?.cancel()
+        _processExtras.value = ProcessExtrasState()
+    }
+
+    fun showMessage(text: String) {
+        _events.tryEmit(text)
+    }
+
     // ── Stability lab ────────────────────────────────────────────────────────
 
     fun startStressTest(durationSec: Int) {
@@ -358,6 +482,12 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         processJob?.cancel()
         stressJob?.cancel()
+        extraJob?.cancel()
         super.onCleared()
+    }
+
+    companion object {
+        private const val CHANNEL_THERMAL = "silicon_thermal_alerts"
+        private const val NOTIFICATION_ID_THERMAL = 4201
     }
 }

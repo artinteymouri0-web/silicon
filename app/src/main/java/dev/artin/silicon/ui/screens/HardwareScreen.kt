@@ -28,12 +28,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +47,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.artin.silicon.MonitorUiState
+import dev.artin.silicon.StressUiState
 import dev.artin.silicon.core.Fmt
+import dev.artin.silicon.core.ShareExport
 import dev.artin.silicon.core.SocBrand
 import dev.artin.silicon.core.SocProfile
 import dev.artin.silicon.data.BatteryInfo
@@ -65,6 +72,7 @@ import dev.artin.silicon.ui.components.Panel
 import dev.artin.silicon.ui.components.Pill
 import dev.artin.silicon.ui.components.ShimmerBox
 import dev.artin.silicon.ui.components.StatTile
+import dev.artin.silicon.ui.components.StressLabDialog
 import dev.artin.silicon.ui.components.UsageBar
 import dev.artin.silicon.ui.components.chipPalette
 import dev.artin.silicon.ui.icons.SiIcons
@@ -72,6 +80,7 @@ import dev.artin.silicon.ui.theme.DataText
 import dev.artin.silicon.ui.theme.Metric
 import dev.artin.silicon.ui.theme.Space
 import dev.artin.silicon.ui.theme.isDarkUi
+import dev.artin.silicon.ui.theme.loadColor
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -80,10 +89,18 @@ fun HardwareScreen(
     state: MonitorUiState,
     onReplayTour: () -> Unit,
     modifier: Modifier = Modifier,
+    stress: StressUiState = StressUiState(),
+    onStartStress: (Int) -> Unit = {},
+    onStopStress: () -> Unit = {},
+    onResetStress: (Int) -> Unit = {},
+    onOpenWidgetPreview: () -> Unit = {},
+    onMessage: (String) -> Unit = {},
 ) {
     val hw = state.hardware
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    var showStressLab by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -136,12 +153,26 @@ fun HardwareScreen(
             item(key = "chip") {
                 ChipHeroCard(
                     hardware = hw,
+                    cpuLoad = state.telemetry?.cpu?.totalPercent ?: 0f,
+                    peakTemp = state.telemetry?.temperatures?.peakC
+                        ?: state.telemetry?.battery?.temperatureC,
+                    throttled = state.thermalInsights.throttled,
                     modifier = Modifier.padding(horizontal = Space.gutter),
                 )
             }
             item(key = "quick") {
                 QuickStatsRow(
                     hardware = hw,
+                    modifier = Modifier.padding(horizontal = Space.gutter),
+                )
+            }
+            item(key = "lab") {
+                StabilityLabCard(
+                    stress = stress,
+                    onOpen = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        showStressLab = true
+                    },
                     modifier = Modifier.padding(horizontal = Space.gutter),
                 )
             }
@@ -175,6 +206,36 @@ fun HardwareScreen(
                     modifier = Modifier.padding(horizontal = Space.gutter),
                 )
             }
+            item(key = "share") {
+                ShareExportCard(
+                    onShareCard = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val result = ShareExport.shareSpecCard(context, hw, state.telemetry)
+                        onMessage(result.message)
+                    },
+                    onWidget = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenWidgetPreview()
+                    },
+                    onReport = { json ->
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val content = if (json) {
+                            ShareExport.buildReportJson(hw, state.telemetry, stress.result)
+                        } else {
+                            ShareExport.buildReportText(hw, state.telemetry, stress.result)
+                        }
+                        val result = ShareExport.shareReport(
+                            context = context,
+                            content = content,
+                            fileName = if (json) "silicon-report.json" else "silicon-report.txt",
+                            mime = if (json) "application/json" else "text/plain",
+                            chooserTitle = "Share Silicon report",
+                        )
+                        onMessage(result.message)
+                    },
+                    modifier = Modifier.padding(horizontal = Space.gutter),
+                )
+            }
             item(key = "footnote") {
                 Column(
                     modifier = Modifier
@@ -202,6 +263,17 @@ fun HardwareScreen(
             }
         }
     }
+
+    if (showStressLab) {
+        StressLabDialog(
+            state = stress,
+            onStart = onStartStress,
+            onStop = onStopStress,
+            onReset = onResetStress,
+            onDismiss = { showStressLab = false },
+        )
+    }
+
 }
 
 @Composable
@@ -238,6 +310,9 @@ private fun HardwareHeader(
 @Composable
 private fun ChipHeroCard(
     hardware: HardwareInfo,
+    cpuLoad: Float,
+    peakTemp: Float?,
+    throttled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -245,6 +320,7 @@ private fun ChipHeroCard(
     val dark = isDarkUi()
     val soc = hardware.soc
     val palette = chipPalette(soc.brand)
+    val load = cpuLoad.coerceIn(0f, 100f)
 
     Panel(
         modifier = modifier.fillMaxWidth(),
@@ -269,9 +345,39 @@ private fun ChipHeroCard(
             )
             ChipHero(
                 soc = soc,
+                loadPercent = load,
+                tempC = peakTemp,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Space.md),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Pill(
+                text = "CPU ${load.roundToInt()}%",
+                icon = SiIcons.Activity,
+                tint = loadColor(load),
+            )
+            peakTemp?.let { temp ->
+                Pill(
+                    text = Fmt.tempC(temp, 1),
+                    icon = SiIcons.Thermometer,
+                    tint = if (temp >= 48f) m.danger else if (temp >= 42f) m.warning else m.success,
+                )
+            }
+            if (throttled) {
+                Pill(
+                    text = "Throttling likely",
+                    icon = SiIcons.TriangleAlert,
+                    tint = m.danger,
+                )
+            }
+        }
+        Spacer(Modifier.height(Space.sm))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -307,9 +413,10 @@ private fun ChipHeroCard(
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    text = "Drag the die to tilt it",
+                    text = "Drag the die to tilt it · glow follows live load and heat",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
             }
             if (!soc.known) {
@@ -321,6 +428,124 @@ private fun ChipHeroCard(
                     textAlign = TextAlign.Center,
                 )
             }
+        }
+    }
+}
+
+
+@Composable
+private fun StabilityLabCard(
+    stress: StressUiState,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val m = Metric.colors
+    val result = stress.result
+    Panel(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(Space.lg),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(icon = SiIcons.FlaskConical, tint = m.thermal, size = 40.dp, iconSize = 19.dp)
+            Spacer(Modifier.width(Space.md))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Stability lab",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onSurface,
+                )
+                Text(
+                    text = if (result != null) {
+                        "${result.verdict} · ${result.sustainedPercent}% sustained clock"
+                    } else if (stress.running) {
+                        "Stress test running · ${stress.points.size} samples"
+                    } else {
+                        "Saturate every core and watch clocks, heat and throttling"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (stress.running) {
+                Pill(text = "LIVE", tint = m.danger)
+            }
+        }
+        Spacer(Modifier.height(Space.md))
+        ActionButton(
+            text = if (result != null || stress.running) "Open stability lab" else "Open stress test",
+            icon = SiIcons.FlaskConical,
+            tone = ButtonTone.TONAL,
+            onClick = onOpen,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun ShareExportCard(
+    onShareCard: () -> Unit,
+    onWidget: () -> Unit,
+    onReport: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val m = Metric.colors
+    Panel(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(Space.lg),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(icon = SiIcons.Share2, tint = m.gpu, size = 40.dp, iconSize = 18.dp)
+            Spacer(Modifier.width(Space.md))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Share & export",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onSurface,
+                )
+                Text(
+                    text = "A rendered spec card, a full report, or the medium home widget.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.height(Space.md))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            ActionButton(
+                text = "Spec card",
+                icon = SiIcons.Share2,
+                tone = ButtonTone.TONAL,
+                onClick = onShareCard,
+                modifier = Modifier.weight(1f),
+            )
+            ActionButton(
+                text = "Widget preview",
+                icon = SiIcons.LayoutGrid,
+                tone = ButtonTone.TONAL,
+                onClick = onWidget,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(Space.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            ActionButton(
+                text = "Text report",
+                icon = SiIcons.Terminal,
+                tone = ButtonTone.GHOST,
+                onClick = { onReport(false) },
+                modifier = Modifier.weight(1f),
+            )
+            ActionButton(
+                text = "JSON report",
+                icon = SiIcons.Hash,
+                tone = ButtonTone.GHOST,
+                onClick = { onReport(true) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

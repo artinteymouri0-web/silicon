@@ -50,4 +50,6 @@ internal class MonitorRepository(private val app: Application) {
     fun sampleProcesses(mode: AccessMode): ProcessSnapshot = processReader.sample(mode)
 
     fun kill(item: ProcessInfo): KillOutcome = processReader.kill(item)
+
+    fun processDetails(item: ProcessInfo, mode: AccessMode): ProcessExtras = processReader.details(item, mode)
 }

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="live"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_live"
+        android:shortcutShortLabel="@string/shortcut_live_short"
+        android:shortcutLongLabel="@string/shortcut_live_long"
+        android:shortcutDisabledMessage="@string/shortcut_live_long">
+        <intent
+            android:action="dev.artin.silicon.action.OPEN_LIVE"
+            android:targetPackage="dev.artin.silicon" android:targetClass="dev.artin.silicon.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="processes"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_processes"
+        android:shortcutShortLabel="@string/shortcut_processes_short"
+        android:shortcutLongLabel="@string/shortcut_processes_long"
+        android:shortcutDisabledMessage="@string/shortcut_processes_long">
+        <intent
+            android:action="dev.artin.silicon.action.OPEN_PROCESSES"
+            android:targetPackage="dev.artin.silicon" android:targetClass="dev.artin.silicon.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="hardware"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_hardware"
+        android:shortcutShortLabel="@string/shortcut_hardware_short"
+        android:shortcutLongLabel="@string/shortcut_hardware_long"
+        android:shortcutDisabledMessage="@string/shortcut_hardware_long">
+        <intent
+            android:action="dev.artin.silicon.action.OPEN_HARDWARE"
+            android:targetPackage="dev.artin.silicon" android:targetClass="dev.artin.silicon.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="tour"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tour"
+        android:shortcutShortLabel="@string/shortcut_tour_short"
+        android:shortcutLongLabel="@string/shortcut_tour_long"
+        android:shortcutDisabledMessage="@string/shortcut_tour_long">
+        <intent
+            android:action="dev.artin.silicon.action.REPLAY_TOUR"
+            android:targetPackage="dev.artin.silicon" android:targetClass="dev.artin.silicon.MainActivity" />
+    </shortcut>
+</shortcuts>
