@@ -44,6 +44,7 @@ fun MetricGauge(
     )
     val track = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.8f)
     val tick = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    val ringBackground = MaterialTheme.colorScheme.surface
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -100,7 +101,7 @@ fun MetricGauge(
                     c.x + cos(endRad).toFloat() * r,
                     c.y + sin(endRad).toFloat() * r,
                 )
-                drawCircle(color = MaterialTheme.colorScheme.surface, radius = stroke * 0.34f, center = head)
+                drawCircle(color = ringBackground, radius = stroke * 0.34f, center = head)
                 drawCircle(color = color, radius = stroke * 0.20f, center = head)
             }
         }
